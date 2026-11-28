@@ -138,6 +138,7 @@ function perche(x) {
   const stima = +x.stima, riga = (s, t, v, cl) => `<div class="fa"><i class="${cl}">${s}</i><span>${t}</span><span class="v ${cl === "dn" ? "dn" : ""}">${v}</span></div>`;
   const su = (v) => (linea != null && v >= linea ? ["▲", "up"] : ["▼", "dn"]), rs = (a, t, v) => riga(a[0], t, v, a[1]);
   const rows = [];
+  if (x.rischio && x.rischio.length) rows.push(`<div class="cap" style="color:var(--or)">⚠ Presenza non sicura: ${esc(x.rischio.join("; "))}. Controlla il quintetto ufficiale prima di giocare.</div>`);
   rows.push(rs(su(d.st), "Media della stagione", vir(d.st)));
   if (d.f10 != null) rows.push(rs(su(d.f10), `Ultime ${d.nf} partite`, vir(d.f10)));
   else rows.push(riga("•", "Ultime partite", "non disponibili: uso solo la stagione", "no"));

@@ -143,7 +143,7 @@ export function traduciNota(testo, status) {
 }
 
 export async function caricaInfortuni() {
-  const d = await get(`${ESPN}/injuries`, {}, 600), out = {};
+  const d = await get(`${ESPN}/injuries`, {}, 120), out = {};
   for (const t of d.injuries || []) for (const i of t.injuries || []) {
     const n = (i.athlete || {}).displayName; const stato = String(i.status || "").toLowerCase();
     if (!n) continue;
@@ -346,7 +346,7 @@ export async function caricaCalendario(da, giorni = 7) {
 
 // ---- Lista infortunati di tutta la lega (per squadra), con id giocatore per la foto
 export async function caricaListaInfortuni() {
-  const d = await get(`${ESPN}/injuries`, {}, 600), out = [];
+  const d = await get(`${ESPN}/injuries`, {}, 120), out = [];
   for (const t of d.injuries || []) {
     const sq = t.abbreviation || (t.team || {}).abbreviation || null, nomeSq = String(t.displayName || (t.team || {}).displayName || "");
     for (const i of t.injuries || []) {

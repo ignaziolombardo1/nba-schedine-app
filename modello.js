@@ -77,6 +77,13 @@ export function proiettaGiocatori(sig, avv, teams, players, infortuni = {}, form
       const pg = inf === "dubbio" ? (infortuni[p.nome.trim().toLowerCase()].grado ?? 0.5) : 1; // probabilità che scenda in campo
       const f = forma[p.pid], ok = f && f.pts && f.pts.length >= 5;
       const l10 = ok ? { pts: media(f.pts), reb: media(f.reb), ast: media(f.ast), min: media(f.min) } : null;
+      // rischio di non giocare o giocare poco, oltre alla lista infortuni (che arriva tardi): assenza recente, minuti in calo, ruolo da panchina
+      const dl = ok && f.par && f.par[0] && f.par[0].d ? Date.parse(f.par[0].d) : NaN, stop = Number.isFinite(dl) ? (Date.now() - dl) / 86400000 : 0;
+      const rdN = [];
+      let rd = RISCHIO_DNP;
+      if (stop > 12) { rd *= 0.6; rdN.push(`non gioca da ${Math.round(stop)} giorni (rientro non confermato)`); } else if (stop > 7) { rd *= 0.8; rdN.push(`ultima partita ${Math.round(stop)} giorni fa (possibile rientro o assenza)`); }
+      if (l10 && l10.min < 0.75 * p.min) { rd *= 0.9; rdN.push(`minuti in calo (${Math.round(l10.min)} nelle ultime partite contro ${Math.round(p.min)} di stagione)`); }
+      if (p.min < 24) { rd *= 0.92; rdN.push("giocatore di panchina: minuti non garantiti"); } else if (p.min < 28) rd *= 0.96;
       // minuti attesi: mix tra ultime 10 e stagione, ridotti se la partita rischia di essere decisa presto
       const min0 = l10 && l10.min > 0 ? 0.5 * l10.min + 0.5 * p.min : p.min;
       const blow = Math.max(0, Math.abs(margine) - 8);
@@ -96,9 +103,9 @@ export function proiettaGiocatori(sig, avv, teams, players, infortuni = {}, form
         const sd = stdGiocatore(v, minAtt, m);
         const arrE = f && f[c.k], kE = cb && cb.mk ? 2 * K_EMP : K_EMP;
         const lad = c.scalini.map((t) => { const e = mescolaEmp(probOver(v, t, sd), arrE, t, kE); return { t, p: e.p, h: e.h, n: e.n }; }).filter((x) => x.p >= 0.2 && x.p <= 0.97);
-        const buone = lad.filter((x) => x.p * pg * RISCHIO_DNP >= PROB_GIOC), buone70 = lad.filter((x) => x.p * pg * RISCHIO_DNP >= PROB_MIN);
+        const buone = lad.filter((x) => x.p * pg * rd >= PROB_GIOC), buone70 = lad.filter((x) => x.p * pg * rd >= PROB_MIN);
         o[c.k] = { v, vModello: r1(val[m]), mk: cb && cb.mk ? { ...cb.mk, pFin: probOver(v, cb.mk.linea, sd) } : null, sd: r1(sd * 100) / 100, media: r1(m === "Punti" ? p.pts : m === "Rimbalzi" ? p.reb : p.ast), lad: lad.map((x) => [x.t, Math.round(x.p * 1000) / 1000]),
-                   rec: buone.length ? Math.max(...buone.map((x) => x.t)) : null, pg, rec70: buone70.length ? Math.max(...buone70.map((x) => x.t)) : null, pRec70: buone70.length ? buone70.reduce((a, x) => (x.t > a.t ? x : a)).p : null,
+                   rec: buone.length ? Math.max(...buone.map((x) => x.t)) : null, pg, rd, rdN, rec70: buone70.length ? Math.max(...buone70.map((x) => x.t)) : null, pRec70: buone70.length ? buone70.reduce((a, x) => (x.t > a.t ? x : a)).p : null,
                    ...(() => { const b = buone.length ? buone.reduce((a, x) => (x.t > a.t ? x : a)) : null; return b ? { pRec: b.p, emp: b.h == null ? null : { h: b.h, n: b.n } } : { pRec: null, emp: null }; })() };
       }
       return o;
@@ -145,14 +152,15 @@ export function consigli(partite) {
         for (const p of [...ds].sort((a, b) => b[c.k].v - a[c.k].v).slice(0, 8)) {
           const o = p[c.k];
           if (o.rec === null || o.rec < c.minimo) continue;
-          const pg = o.pg ?? 1, pr = (o.pRec ?? probOver(o.v, o.rec, o.sd)) * pg * RISCHIO_DNP, mk = o.mk;
+          const pg = o.pg ?? 1, rd = o.rd ?? RISCHIO_DNP, pr = (o.pRec ?? probOver(o.v, o.rec, o.sd)) * pg * rd, mk = o.mk;
           const motivo = mk
             ? `Bookmaker: linea ${mk.linea}, over ${Math.round(mk.pMk * 100)}% (${mk.n} ${mk.n === 1 ? "libro" : "libri"}). Il nostro modello da solo stimava ${o.vModello.toFixed(1)} ${c.unita}; unito al mercato la stima è ${o.v.toFixed(1)} e la probabilità di superare ${o.rec} è circa ${Math.round(pr * 100)}%.`
             : `Stima ${o.v.toFixed(1)} ${c.unita} (media stagione ${o.media.toFixed(1)}, ${Math.round(p.min)} min). Con la variabilità tipica${o.emp ? ` e il fatto che negli ultimi ${o.emp.n} incontri ha superato ${o.rec} ${o.emp.h} volte` : ""}, la probabilità di superare ${o.rec} è circa ${Math.round(pr * 100)}%. Senza quote dei bookmaker: controlla la linea offerta.`;
+          const motivoRd = rd < 0.93 && o.rdN && o.rdN.length ? ` Rischio presenza: ${o.rdN.join("; ")}. La percentuale lo tiene già in conto.` : "";
           const motivoPg = pg < 1 ? ` Attenzione: è in dubbio e scende in campo con probabilità del ${Math.round(pg * 100)}%: la percentuale tiene già conto di questo rischio.` : "";
-          out.push({ ...base, id: `${c.k}_${g.id}_${p.pid || p.nome}`, tipo: m, squadra: sq, pid: p.pid, testo: `${p.nome} over ${o.rec} ${c.unita}`, stima: o.v.toFixed(1), prob: pr, motivo: motivo + motivoPg, dubbio: pg < 1 ? pg : null,
+          out.push({ ...base, id: `${c.k}_${g.id}_${p.pid || p.nome}`, tipo: m, squadra: sq, pid: p.pid, testo: `${p.nome} over ${o.rec} ${c.unita}`, stima: o.v.toFixed(1), prob: pr, motivo: motivo + motivoPg + motivoRd, rischio: rd < 0.93 && o.rdN && o.rdN.length ? o.rdN : null, dubbio: pg < 1 ? pg : null,
             det: dettaglio(p, c, o, pr),
-            sic: o.rec70 != null && o.rec70 !== o.rec ? { testo: `${p.nome} over ${o.rec70} ${c.unita}`, prob: o.pRec70 * pg * RISCHIO_DNP } : null, soloAlta: o.rec70 == null,
+            sic: o.rec70 != null && o.rec70 !== o.rec ? { testo: `${p.nome} over ${o.rec70} ${c.unita}`, prob: o.pRec70 * pg * rd } : null, soloAlta: o.rec70 == null,
             mercato: mk ? { linea: mk.linea, pMk: mk.pMk, pMod: mk.pMod, pFin: mk.pFin, div: mk.div } : null });
         }
       }
