@@ -28,7 +28,11 @@ function aggiornaStoriaLive(D) {
     if (!ult || ult.f !== p.f) a.push({ f: p.f, p: p.pwLive });
     for (const q of p.picks || []) {
       const k = p.id + "|" + (q.id || q.testo), prima = statoGiocate[k];
-      const ora = q.pLive >= 0.995 ? "ok" : q.pLive <= 0.03 ? "no" : "in";
+      const fin = p.stato === "post" || p.finita, mm = /(over|under) (\d+(?:\.\d+)?)/.exec(q.testo || ""), T = mm ? parseFloat(mm[2]) : null;
+      // esito solo se certo: soglia già superata (over centrata, under persa) oppure partita finita
+      let ora = "in";
+      if (fin) ora = q.pLive >= 0.5 ? "ok" : "no";
+      else if (mm && q.cur != null && q.cur > T) ora = mm[1] === "over" ? "ok" : "no";
       if (prima && prima !== ora && ora !== "in") eventiLive.push({ t: Date.now(), ok: ora === "ok", testo: q.testo, partita: `${p.casa} - ${p.trasf}` });
       statoGiocate[k] = ora;
     }
