@@ -1407,7 +1407,7 @@ function testoLink15(x) {
   const t = String(x.testo || ""), m = /^(.*?)( (?:over|under) .*)$/i.exec(t);
   if (!x.pid) return esc(t);
   const nome = m ? m[1] : t, resto = m ? m[2] : "";
-  return `${nrTag(x.nr)}<a class="nl15" href="#/giocatore/${esc(x.pid)}" onclick="event.stopPropagation()" style="color:inherit;text-decoration:underline dotted;text-underline-offset:3px">${esc(nome)}</a>${esc(resto)}`;
+  return `${nrTag(x.nr)}<a class="nl15" href="#/giocatore/${esc(x.pid)}" onclick="event.stopPropagation()" style="color:inherit;text-decoration:none">${esc(nome)}</a>${esc(resto)}`;
 }
 function riga15(x) {
   const m = /^(.*?)( (?:over|under) .*)$/i.exec(x.testo || ""), nome = m && x.pid ? `<b>${testoLink15(x).split("</a>")[0]}</a></b>${esc(m[2])}` : m ? `<b>${esc(m[1])}</b>${esc(m[2])}` : `<b>${esc(x.testo)}</b>`, col = colEsito(x, colProb(x.prob));
