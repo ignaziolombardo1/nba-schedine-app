@@ -909,7 +909,7 @@ export default {
         if (!x) { // fuori dall'elenco (panchinari): nome e squadra dalla scheda ESPN, medie dalle ultime partite
           const at = await caricaAtleta(pid).catch(() => null); if (!at) return ERR("giocatore non trovato", 404);
           const m = (v) => (v && v.length ? v.reduce((p, q) => p + q, 0) / v.length : 0);
-          x = { pid, nome: at.nome, sq: at.sq || "", min: gl ? m(gl.min) : 0, pts: gl ? m(gl.pts) : 0, reb: gl ? m(gl.reb) : 0, ast: gl ? m(gl.ast) : 0 }; senza = true;
+          x = { pid, nome: at.nome, nr: at.nr || null, sq: at.sq || "", min: gl ? m(gl.min) : 0, pts: gl ? m(gl.pts) : 0, reb: gl ? m(gl.reb) : 0, ast: gl ? m(gl.ast) : 0 }; senza = true;
         }
         const i = inf[x.nome.trim().toLowerCase()];
         return J({ pid, nome: x.nome, sq: x.sq, min: x.min, pts: x.pts, reb: x.reb, ast: x.ast, ult: gl ? { pts: [...gl.pts].reverse(), reb: [...gl.reb].reverse(), ast: [...gl.ast].reverse(), min: [...gl.min].reverse() } : null, inf: i ? { stato: i.stato, e: i.etichetta, d: i.dettaglio } : null, log: gl && gl.log ? gl.log : [], par: gl && gl.par ? gl.par.map((q) => ({ ...q, ai: q.a ? info(q.a) : null })) : [], senzaStat: senza, squadre: { [x.sq]: info(x.sq) } }, 600);

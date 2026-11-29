@@ -142,3 +142,5 @@ Classifica privata del gruppo (serve un accesso/identità), notifiche per altri 
 - v153: nei Pronostici per partita (`riga15`, `hero15`, `doppia15`) il nome del giocatore è un link a `#/giocatore/<pid>` (`testoLink15`, classe `nl15`, sottolineatura puntinata); prima era testo semplice e toccando si apriva solo il «Perché».
 
 - v154: anche nel Live i nomi dei giocatori aprono la scheda (`nomeGL(pid, html)` in live.js): tabellino (`formazioniLive`), segnali (`rigaSegnale`, `rigaLive`) e «Le mie giocate» (`mieGiocateLive`, richiede `pid` nella gamba).
+
+- v155: numeri di maglia (`nr`): letti da ESPN se presenti (`info.jersey` nelle statistiche, `athlete.jersey` nel boxscore e in `caricaAtleta`), passano da `proiettaGiocatori` alle giocate e si mostrano con `nrTag(n)` (core.js, classe `.nr`) in scheda giocatore, formazioni, tabellino Live e Pronostici. Se ESPN non fornisce il campo non compare nulla: NON verificato con dati reali (guardare `jersey` nella risposta se i numeri non appaiono).

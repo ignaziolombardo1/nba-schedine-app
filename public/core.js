@@ -88,3 +88,6 @@ function morphFigli(a, b) {
   }
   for (let i = A.length - 1; i >= B.length; i--) A[i].remove();
 }
+
+// numero di maglia (se ESPN lo fornisce)
+function nrTag(n) { return n != null && n !== "" ? `<span class="nr">#${esc(String(n))}</span>` : ""; }

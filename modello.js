@@ -94,7 +94,7 @@ export function proiettaGiocatori(sig, avv, teams, players, infortuni = {}, form
       const rid = l10 ? 0.25 : 0.45, bo = (k) => (usciti.length ? Math.min(0.2 * p[k], rid * persi[k] * p[k] / somma[k]) : 0);
       const boost = { pts: bo("pts"), reb: bo("reb"), ast: bo("ast") };
       val.Punti += boost.pts; val.Rimbalzi += boost.reb; val.Assist += boost.ast;
-      const o = { nome: p.nome, pid: p.pid, sq: sig, min: r1(minAtt), minBase: r1(min0), dif: r1((fDif - 1) * 100), assenze: usciti.length ? usciti.slice(0, 3).map((u) => u.nome) : null, boost: usciti.length ? { pts: r1(boost.pts), reb: r1(boost.reb), ast: r1(boost.ast) } : null, inf, forma: r1(l10 ? l10.pts : p.pts), stagione: r1(p.pts), gp: p.gp ?? null, gs: p.gs ?? null, conForma: !!l10,
+      const o = { nome: p.nome, pid: p.pid, nr: p.nr || null, sq: sig, min: r1(minAtt), minBase: r1(min0), dif: r1((fDif - 1) * 100), assenze: usciti.length ? usciti.slice(0, 3).map((u) => u.nome) : null, boost: usciti.length ? { pts: r1(boost.pts), reb: r1(boost.reb), ast: r1(boost.ast) } : null, inf, forma: r1(l10 ? l10.pts : p.pts), stagione: r1(p.pts), gp: p.gp ?? null, gs: p.gs ?? null, conForma: !!l10,
         ult: ok ? { pts: [...f.pts].reverse(), reb: [...f.reb].reverse(), ast: [...f.ast].reverse() } : null };
       for (const [m, c] of Object.entries(MERCATI)) {
         const q = props && props[`${normNome(p.nome)}|${c.k}`];
@@ -158,7 +158,7 @@ export function consigli(partite) {
             : `Stima ${o.v.toFixed(1)} ${c.unita} (media stagione ${o.media.toFixed(1)}, ${Math.round(p.min)} min). Con la variabilità tipica${o.emp ? ` e il fatto che negli ultimi ${o.emp.n} incontri ha superato ${o.rec} ${o.emp.h} volte` : ""}, la probabilità di superare ${o.rec} è circa ${Math.round(pr * 100)}%. Senza quote dei bookmaker: controlla la linea offerta.`;
           const motivoRd = rd < 0.93 && o.rdN && o.rdN.length ? ` Rischio presenza: ${o.rdN.join("; ")}. La percentuale lo tiene già in conto.` : "";
           const motivoPg = pg < 1 ? ` Attenzione: è in dubbio e scende in campo con probabilità del ${Math.round(pg * 100)}%: la percentuale tiene già conto di questo rischio.` : "";
-          out.push({ ...base, id: `${c.k}_${g.id}_${p.pid || p.nome}`, tipo: m, squadra: sq, pid: p.pid, testo: `${p.nome} over ${o.rec} ${c.unita}`, stima: o.v.toFixed(1), prob: pr, motivo: motivo + motivoPg + motivoRd, rischio: rd < 0.93 && o.rdN && o.rdN.length ? o.rdN : null, dubbio: pg < 1 ? pg : null,
+          out.push({ ...base, id: `${c.k}_${g.id}_${p.pid || p.nome}`, tipo: m, squadra: sq, pid: p.pid, nr: p.nr || null, testo: `${p.nome} over ${o.rec} ${c.unita}`, stima: o.v.toFixed(1), prob: pr, motivo: motivo + motivoPg + motivoRd, rischio: rd < 0.93 && o.rdN && o.rdN.length ? o.rdN : null, dubbio: pg < 1 ? pg : null,
             det: dettaglio(p, c, o, pr),
             sic: o.rec70 != null && o.rec70 !== o.rec ? { testo: `${p.nome} over ${o.rec70} ${c.unita}`, prob: o.pRec70 * pg * rd } : null, soloAlta: o.rec70 == null,
             mercato: mk ? { linea: mk.linea, pMk: mk.pMk, pMod: mk.pMod, pFin: mk.pFin, div: mk.div } : null });

@@ -658,7 +658,7 @@ function rigaRosa(D, x, picks, ruolo, rango, soglia) {
   const cl = x.inf === "dubbio" ? "ro-dub" : rango.has(x.pid || x.nome) ? "ro-top" : v.mie.length ? "ro-ok" : "";
   const tag = rango.has(x.pid || x.nome) ? `<span class="pill ro-tg" style="color:${OR}">Top</span>` : v.mie.length ? `<span class="pill ro-tg" style="color:${GR}">Consigliato</span>` : "";
   const num = (k) => `<b>${vir(x[k].v)}</b>`;
-  return `<details class="ro ${cl}"><summary><div class="lg" style="flex:1;min-width:0">${foto(x.pid, 40)}<div style="min-width:0"><div class="tn">${esc(x.nome)}${x.inf === "dubbio" ? ` <span style="color:${AM}">⚠</span>` : ""}</div><div class="s">${tag}<span style="color:${forma.col}"><i class="ti ${forma.ico}"></i> ${forma.t}</span> · ${Math.round(x.min)} min${ruolo.uff ? "" : ""}</div></div></div><div class="ro-n s"><span>PT ${num("pts")}</span><span>RB ${num("reb")}</span><span>AS ${num("ast")}</span></div></summary><div class="ro-d">${dettaglioRosa(x, picks, ruolo, forma, soglia)}</div></details>`;
+  return `<details class="ro ${cl}"><summary><div class="lg" style="flex:1;min-width:0">${foto(x.pid, 40)}<div style="min-width:0"><div class="tn">${nrTag(x.nr)}${esc(x.nome)}${x.inf === "dubbio" ? ` <span style="color:${AM}">⚠</span>` : ""}</div><div class="s">${tag}<span style="color:${forma.col}"><i class="ti ${forma.ico}"></i> ${forma.t}</span> · ${Math.round(x.min)} min${ruolo.uff ? "" : ""}</div></div></div><div class="ro-n s"><span>PT ${num("pts")}</span><span>RB ${num("reb")}</span><span>AS ${num("ast")}</span></div></summary><div class="ro-d">${dettaglioRosa(x, picks, ruolo, forma, soglia)}</div></details>`;
 }
 function bloccoSquadra(D, p, sq, picks, uff, rango, soglia) {
   const lista = p.giocatori.filter((x) => x.sq === sq);
@@ -750,7 +750,7 @@ function cellaStat(x, k, st) {
 }
 function cardTabellone(x, ruolo, picks) {
   const f = statoForma(x), n = picks.filter((q) => q.pid && q.pid === x.pid).length;
-  return `<div class="tb ${x.inf === "dubbio" ? "ro-dub" : ""}"><div class="lg">${foto(x.pid, 38)}<div style="min-width:0;flex:1"><div class="tn">${esc(x.nome)}${x.inf === "dubbio" ? ` <span style="color:${AM}">⚠</span>` : ""}</div><div class="s"><span class="pill ro-tg" style="margin:0 6px 0 0">${ruolo}</span><span style="color:${f.col}"><i class="ti ${f.ico}"></i> ${f.t}</span> · ${Math.round(x.min)} min</div></div></div><div class="tb-g">${["pts", "reb", "ast"].map((k) => cellaStat(x, k, stileLinee())).join("")}</div>${rigaDD(x)}<div class="cap" style="margin:6px 0 0">${esc(spiegaStima(x))}</div></div>`;
+  return `<div class="tb ${x.inf === "dubbio" ? "ro-dub" : ""}"><div class="lg">${foto(x.pid, 38)}<div style="min-width:0;flex:1"><div class="tn">${nrTag(x.nr)}${esc(x.nome)}${x.inf === "dubbio" ? ` <span style="color:${AM}">⚠</span>` : ""}</div><div class="s"><span class="pill ro-tg" style="margin:0 6px 0 0">${ruolo}</span><span style="color:${f.col}"><i class="ti ${f.ico}"></i> ${f.t}</span> · ${Math.round(x.min)} min</div></div></div><div class="tb-g">${["pts", "reb", "ast"].map((k) => cellaStat(x, k, stileLinee())).join("")}</div>${rigaDD(x)}<div class="cap" style="margin:6px 0 0">${esc(spiegaStima(x))}</div></div>`;
 }
 // probabilità di doppia e tripla doppia (solo informativo): P(stat >= 10) per punti, rimbalzi, assist, tenendo conto che potrebbe non giocare
 function rigaDD(x) {
@@ -1407,7 +1407,7 @@ function testoLink15(x) {
   const t = String(x.testo || ""), m = /^(.*?)( (?:over|under) .*)$/i.exec(t);
   if (!x.pid) return esc(t);
   const nome = m ? m[1] : t, resto = m ? m[2] : "";
-  return `<a class="nl15" href="#/giocatore/${esc(x.pid)}" onclick="event.stopPropagation()" style="color:inherit;text-decoration:underline dotted;text-underline-offset:3px">${esc(nome)}</a>${esc(resto)}`;
+  return `${nrTag(x.nr)}<a class="nl15" href="#/giocatore/${esc(x.pid)}" onclick="event.stopPropagation()" style="color:inherit;text-decoration:underline dotted;text-underline-offset:3px">${esc(nome)}</a>${esc(resto)}`;
 }
 function riga15(x) {
   const m = /^(.*?)( (?:over|under) .*)$/i.exec(x.testo || ""), nome = m && x.pid ? `<b>${testoLink15(x).split("</a>")[0]}</a></b>${esc(m[2])}` : m ? `<b>${esc(m[1])}</b>${esc(m[2])}` : `<b>${esc(x.testo)}</b>`, col = colEsito(x, colProb(x.prob));

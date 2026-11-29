@@ -97,7 +97,7 @@ export async function caricaStatistiche() {
         const ab = nomi["id:" + info.teamId] || nomi[String(info.teamShortName || "").toLowerCase()] || nomi[String(info.teamName || "").toLowerCase()];
         const idg = String(info.id || ""); if (idg && visti.has(idg)) continue; visti.add(idg);
         if (ab && v.avgPoints != null && v.avgMinutes != null)
-          players.push({ nome: info.displayName, pid: String(info.id || ""), sq: ab, min: +v.avgMinutes, pts: +v.avgPoints, reb: +(v.avgRebounds || 0), ast: +(v.avgAssists || 0), gp: v.gamesPlayed != null ? +v.gamesPlayed : null, gs: v.gamesStarted != null ? +v.gamesStarted : null });
+          players.push({ nome: info.displayName, pid: String(info.id || ""), nr: info.jersey != null && info.jersey !== "" ? String(info.jersey) : null, sq: ab, min: +v.avgMinutes, pts: +v.avgPoints, reb: +(v.avgRebounds || 0), ast: +(v.avgAssists || 0), gp: v.gamesPlayed != null ? +v.gamesPlayed : null, gs: v.gamesStarted != null ? +v.gamesStarted : null });
       }
       if (!players.length) errGioc = `stagione ${t.season}: ${ricevuti} ricevuti, 0 riconosciuti (colonne: ${Object.keys(nomiCol).join(",")}; squadra es. ${JSON.stringify(((pj.athletes || [])[0] || {}).athlete || {}).slice(0, 160)})`;
     } catch (e) { errGioc = `stagione ${t.season}: ${e.message}`; }
@@ -191,7 +191,7 @@ export async function caricaBoxscore(eventId, ttl = 600) {
       const v = (k) => { const i = idx[k]; const x = i != null ? parseFloat(st[i]) : NaN; return Number.isFinite(x) ? x : null; };
       const t = (k) => { const i = idx[k]; return i != null && st[i] != null ? String(st[i]) : null; };
       out[n.trim().toLowerCase()] = { nome: n, sq: (team.team || {}).abbreviation, pts: v("PTS"), reb: v("REB"), ast: v("AST"), min: v("MIN"), tit: !!a.starter,
-        stl: v("STL"), blk: v("BLK"), to: v("TO"), pf: v("PF"), pm: t("+/-"), tre: t("3PT"), fg: t("FG"), ft: t("FT"), pid: (a.athlete || {}).id ? String((a.athlete || {}).id) : null };
+        stl: v("STL"), blk: v("BLK"), to: v("TO"), pf: v("PF"), pm: t("+/-"), tre: t("3PT"), fg: t("FG"), ft: t("FT"), pid: (a.athlete || {}).id ? String((a.athlete || {}).id) : null, nr: (a.athlete || {}).jersey != null && (a.athlete || {}).jersey !== "" ? String((a.athlete || {}).jersey) : null };
     }
   }
   return out;
@@ -398,7 +398,7 @@ export async function caricaAtleta(pid) {
   const d = await get(`https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/${pid}`, {}, 3600), a = d.athlete || d;
   const nome = a.displayName || a.fullName || null, sq = (a.team || {}).abbreviation || null;
   if (!nome) throw new Error("giocatore non trovato");
-  return { nome, sq };
+  return { nome, sq, nr: a.jersey != null && a.jersey !== "" ? String(a.jersey) : null };
 }
 
 // cronaca azione per azione (ultime azioni dalla scheda partita di ESPN: campo "plays", struttura non verificata con dati reali)
