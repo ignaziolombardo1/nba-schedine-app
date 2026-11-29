@@ -1402,15 +1402,22 @@ function intestazione15(D, p) {
   const marg = Math.abs(p.r.margine);
   return `<a href="#/partita/${esc(p.id)}" class="card h15" style="color:inherit"><div class="h15b"><i style="flex:${pc};background:${cc}"></i><i style="flex:${100 - pc};background:${cv}"></i></div><div class="h15r">${lato(p.casa, t.b, cc, "in casa", false)}<div style="text-align:center;flex:none">${mid}</div>${lato(p.trasf, v.b, cv, "in trasferta", true)}</div><div class="h15r" style="margin-top:8px"><b style="color:${cc}">${pc}%</b><span class="s" style="text-align:center">${esc(favCasa ? t.b : v.b)} favorita di ${marg.toFixed(1).replace(".", ",")} punti</span><b style="color:${cv}">${100 - pc}%</b></div></a>`;
 }
+// nome del giocatore cliccabile (apre la sua scheda); per squadre e totali resta testo
+function testoLink15(x) {
+  const t = String(x.testo || ""), m = /^(.*?)( (?:over|under) .*)$/i.exec(t);
+  if (!x.pid) return esc(t);
+  const nome = m ? m[1] : t, resto = m ? m[2] : "";
+  return `<a class="nl15" href="#/giocatore/${esc(x.pid)}" onclick="event.stopPropagation()" style="color:inherit;text-decoration:underline dotted;text-underline-offset:3px">${esc(nome)}</a>${esc(resto)}`;
+}
 function riga15(x) {
-  const m = /^(.*?)( (?:over|under) .*)$/i.exec(x.testo || ""), nome = m ? `<b>${esc(m[1])}</b>${esc(m[2])}` : `<b>${esc(x.testo)}</b>`, col = colEsito(x, colProb(x.prob));
+  const m = /^(.*?)( (?:over|under) .*)$/i.exec(x.testo || ""), nome = m && x.pid ? `<b>${testoLink15(x).split("</a>")[0]}</a></b>${esc(m[2])}` : m ? `<b>${esc(m[1])}</b>${esc(m[2])}` : `<b>${esc(x.testo)}</b>`, col = colEsito(x, colProb(x.prob));
   let det = ""; try { det = quotaRow(x) + perche(x); } catch {}
   return `<details class="r15"><summary><span class="r15n">${nome}${x.dubbio ? ` <span style="color:${AM}">⚠</span>` : ""}${typeof rischioMin === "function" ? rischioMin(x) : ""}</span><span class="r15s">${esc(x.stima)}</span><b class="r15p" style="color:${col}">${segnoEsito(x)}${pct(x.prob)}</b>${addBtn(x)}</summary><div class="r15d">${det}</div></details>`;
 }
 function hero15(x) {
   if (!x) return "";
   let det = ""; try { det = perche(x); } catch {}
-  return `<div class="card hero15"><div class="s" style="color:${OR};font-weight:600">★ La più sicura della partita</div><div class="riga" style="margin-top:6px;align-items:flex-start"><div style="min-width:0"><div style="font-size:17px;font-weight:700">${esc(x.testo)}${x.dubbio ? ` <span style="color:${AM}">⚠</span>` : ""}</div><div class="s">${esc(NOMI15[x.tipo] || x.tipo)} · stima ${esc(x.stima)}</div></div><b style="font-size:28px;color:${colEsito(x, colProb(x.prob))};line-height:1">${segnoEsito(x)}${pct(x.prob)}</b></div><div class="riga" style="margin-top:10px;justify-content:flex-start;gap:10px">${addBtn(x)}<span class="s">Aggiungi alla schedina</span></div><details style="margin-top:6px"><summary class="s" style="cursor:pointer">Perché questa giocata?</summary>${det}</details></div>`;
+  return `<div class="card hero15"><div class="s" style="color:${OR};font-weight:600">★ La più sicura della partita</div><div class="riga" style="margin-top:6px;align-items:flex-start"><div style="min-width:0"><div style="font-size:17px;font-weight:700">${testoLink15(x)}${x.dubbio ? ` <span style="color:${AM}">⚠</span>` : ""}</div><div class="s">${esc(NOMI15[x.tipo] || x.tipo)} · stima ${esc(x.stima)}</div></div><b style="font-size:28px;color:${colEsito(x, colProb(x.prob))};line-height:1">${segnoEsito(x)}${pct(x.prob)}</b></div><div class="riga" style="margin-top:10px;justify-content:flex-start;gap:10px">${addBtn(x)}<span class="s">Aggiungi alla schedina</span></div><details style="margin-top:6px"><summary class="s" style="cursor:pointer">Perché questa giocata?</summary>${det}</details></div>`;
 }
 vistaCombo = async function (force) {
   if (ls.get("pronVista", "partita") !== "partita") { await _vistaCombo15(force); aggiungiToggle15(); return; }
@@ -1494,7 +1501,7 @@ function doppia15(D, p, L) {
   if (p.stato !== "pre") return ""; const d = scegliDoppia(L); if (!d) return "";
   try { salvaDoppia(p, d); } catch {}
   const pu = d[0].prob * d[1].prob, fq = typeof fattoreQuota === "function" ? (fattoreQuota().f || 1) : 1, q = 1 / pu * 0.9 * fq;
-  const leg = (x) => `<div class="d15l"><div class="riga" style="align-items:flex-start"><div style="min-width:0"><b>${esc(x.testo)}</b><div class="s">${esc(NOMI15[x.tipo] || x.tipo)} · stima ${esc(x.stima)}</div></div><span style="display:flex;align-items:center;gap:8px"><b style="color:${colProb(x.prob)};font-size:20px">${pct(x.prob)}</b>${addBtn(x)}</span></div><ul class="d15m">${motiviLeg(x).map((m) => `<li>${esc(m)}</li>`).join("")}</ul></div>`;
+  const leg = (x) => `<div class="d15l"><div class="riga" style="align-items:flex-start"><div style="min-width:0"><b>${testoLink15(x)}</b><div class="s">${esc(NOMI15[x.tipo] || x.tipo)} · stima ${esc(x.stima)}</div></div><span style="display:flex;align-items:center;gap:8px"><b style="color:${colProb(x.prob)};font-size:20px">${pct(x.prob)}</b>${addBtn(x)}</span></div><ul class="d15m">${motiviLeg(x).map((m) => `<li>${esc(m)}</li>`).join("")}</ul></div>`;
   return `<div class="card d15"><div class="s" style="color:${OR};font-weight:600">🎯 Doppia consigliata</div><div class="cap" style="margin:2px 0 6px">Due giocate di questa partita, scelte tra quelle più probabili: una non dipende dall'altra, quindi se una sbaglia l'altra può ancora uscire.</div>${leg(d[0])}${leg(d[1])}<div class="riga" style="margin-top:8px"><span class="s">Insieme ${pct(pu)} · quota giusta circa ${q.toFixed(2)}</span><button class="btn" data-doppia="${esc(d[0].id)}|${esc(d[1].id)}" style="margin:0;padding:7px 12px">Aggiungi tutte e due</button></div><div class="cap" style="margin:6px 0 0">Sono stime del modello, non certezze: la quota del tuo sito sarà un po' più bassa.</div></div>`;
 }
 document.addEventListener("click", (e) => {
