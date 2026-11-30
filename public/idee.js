@@ -1561,3 +1561,71 @@ function avvisoBackup() {
     const el = APP.querySelector(".card.gm"); if (el) el.insertAdjacentHTML("beforebegin", html);
   } catch {}
 }; }
+
+// ---- v157: Pronostici «Per categoria» (nuova vista predefinita): una categoria alla volta, giocatori con foto, stima, media, forma e percentuale
+const CAT16 = [["Punti", "Punti", "pt"], ["Rimbalzi", "Rimbalzi", "rb"], ["Assist", "Assist", "as"], ["Squadra", "Punti squadre", ""], ["Totale", "Totali", ""], ["Vincente", "Vincente", ""]];
+function formaPick16(x) {
+  const d = x.det; if (!d || d.f10 == null || !(d.st > 0) || (d.nf || 0) < 3) return null;
+  const v = (d.f10 - d.st) / d.st; return { v, k: v >= 0.12 ? "su" : v <= -0.12 ? "giu" : "st", f10: d.f10, st: d.st, nf: d.nf };
+}
+function rigaCat16(D, x) {
+  const p = D.partite.find((q) => q.id === x.g) || {}, u = { Punti: "pt", Rimbalzi: "rb", Assist: "as" }[x.tipo] || "";
+  const col = colEsito(x, colProb(x.prob)), m = /^(.*?) over ([\d.]+)/i.exec(x.testo || ""), fine = p.stato === "post";
+  const opp = x.squadra ? (x.squadra === p.casa ? p.trasf : p.casa) : null, casa = x.squadra && x.squadra === p.casa;
+  const quando = p.stato === "in" ? `<span style="color:${GR}">● Live ${p.ptCasa ?? 0}-${p.ptTr ?? 0}</span>` : fine ? `Finale ${p.ptCasa}-${p.ptTr}` : esc(p.ora || "");
+  const num = (l, v, c) => `<span class="pcn"><i>${l}</i><b${c ? ` style="color:${c}"` : ""}>${v}</b></span>`;
+  let vis, nome, linea, sub, nums = "";
+  if (x.pid) {
+    const f = formaPick16(x);
+    vis = foto(x.pid, 46); nome = `${nrTag(x.nr)}<a href="#/giocatore/${esc(x.pid)}" onclick="event.stopPropagation()" style="color:inherit;text-decoration:none">${esc(m ? m[1] : x.testo)}</a>`;
+    linea = m ? `over ${m[2]} ${u}` : "";
+    sub = `${esc(x.squadra)} ${casa ? "vs" : "@"} ${esc(opp || "")} · ${quando}${f && f.k === "su" ? ` · <span style="color:${GR}">🔥 in forma</span>` : f && f.k === "giu" ? ` · <span style="color:${RD}">in calo</span>` : ""}${x.dubbio ? ` · <span style="color:${AM}">⚠ in dubbio</span>` : ""}${x.rischio ? ` · <span style="color:${AM}">⚠ presenza</span>` : ""}`;
+    nums = num("Stima", esc(x.stima)) + (x.det && x.det.st != null ? num("Media", vir(x.det.st)) : "") + (f ? num(`Ult. ${f.nf}`, vir(f.f10) + (f.k === "su" ? " ▲" : f.k === "giu" ? " ▼" : ""), f.k === "su" ? GR : f.k === "giu" ? RD : null) : "") + (x.det && x.det.min != null ? num("Min", Math.round(x.det.min)) : "");
+  } else if (x.tipo === "Squadra") {
+    vis = logo(x.squadra, 46); nome = esc(x.testo.replace(/ over .*/, "")); linea = m ? `over ${m[2]} punti` : "";
+    sub = `${casa ? "in casa" : "in trasferta"} vs ${esc(opp || "")} · ${quando}`;
+    nums = num("Stima", esc(x.stima)) + (x.mercato ? num("Bookmaker", x.mercato.linea) : "");
+  } else if (x.tipo === "Totale") {
+    vis = `<span class="pcl2">${logo(p.casa, 30)}${logo(p.trasf, 30)}</span>`; nome = `${esc(p.casa || "")} - ${esc(p.trasf || "")}`; linea = m ? `over ${m[2]}` : esc(x.testo);
+    sub = quando; nums = num("Stima", esc(x.stima)) + (x.mercato ? num("Bookmaker", x.mercato.linea) : "");
+  } else {
+    vis = logo(x.squadra, 46); nome = esc(x.testo); linea = "";
+    sub = `${esc(p.casa || "")} - ${esc(p.trasf || "")} · ${quando}`; nums = num("Margine", esc(x.stima));
+  }
+  let det = ""; try { det = quotaRow(x) + perche(x); } catch {}
+  return `<details class="pk16${fine ? " fin" : ""}"><summary><span class="pcf">${vis}</span><span class="pcm"><span class="pcnm"><b>${nome}</b>${linea ? ` <span class="pcl">${linea}</span>` : ""}</span><span class="pcs">${sub}</span><span class="pcr">${nums}</span></span><span class="pcc"><b class="pcp" style="color:${col}">${segnoEsito(x)}${pct(x.prob)}</b>${addBtn(x)}</span></summary><div class="r15d">${det}</div></details>`;
+}
+{
+  const _vc16 = vistaCombo;
+  vistaCombo = async function (force) {
+    if (ls.get("pronVista", "categoria") !== "categoria") return _vc16(force);
+    APP.innerHTML = topBar() + giorniChips() + skel(); bindGiorni();
+    let D; try { D = await dati(force); } catch (e) { APP.innerHTML = topBar() + giorniChips() + errBox(e); bindGiorni(); return; }
+    window.__D = D;
+    const st = (window.__pc16 ||= { cat: ls.get("catPr", "Punti"), ord: "prob", f: "tutti" });
+    const draw = () => {
+      const conta = (t) => D.picks.filter((x) => x.tipo === t).length;
+      if (!conta(st.cat)) st.cat = (CAT16.find((c) => conta(c[0])) || CAT16[0])[0];
+      let L = D.picks.filter((x) => x.tipo === st.cat);
+      const gioc = !!L[0] && !!L[0].pid, sq = st.cat === "Squadra";
+      if (gioc && st.f === "forma") L = L.filter((x) => { const f = formaPick16(x); return f && f.k === "su"; });
+      if (sq && st.f === "casa") L = L.filter((x) => { const p = D.partite.find((q) => q.id === x.g); return p && p.casa === x.squadra; });
+      if (sq && st.f === "trasf") L = L.filter((x) => { const p = D.partite.find((q) => q.id === x.g); return p && p.trasf === x.squadra; });
+      const fin = (x) => ((D.partite.find((q) => q.id === x.g) || {}).stato === "post" ? 1 : 0), when = (x) => Date.parse((D.partite.find((q) => q.id === x.g) || {}).iso || 0) || 0, fv = (x) => { const f = formaPick16(x); return f ? f.v : -9; };
+      L.sort((a, b) => fin(a) - fin(b) || (st.ord === "forma" ? fv(b) - fv(a) : st.ord === "ora" ? when(a) - when(b) : b.prob - a.prob));
+      const filtri = gioc ? [["tutti", "Tutti"], ["forma", "🔥 In forma"]] : sq ? [["tutti", "Tutte"], ["casa", "In casa"], ["trasf", "In trasferta"]] : [];
+      const ordini = [["prob", "Più probabili"], ...(gioc ? [["forma", "Più in forma"]] : []), ["ora", "Orario"]];
+      let h = topBar(D) + giorniChips() + toggle15() + `<div class="pccat">${CAT16.map(([t, n]) => `<button class="pcb${t === st.cat ? " on" : ""}" data-cat="${t}">${n}<em>${conta(t)}</em></button>`).join("")}</div>`;
+      h += `<div class="pcflt">${filtri.map(([k, n]) => `<button class="chipbtn${st.f === k ? " on" : ""}" data-f="${k}">${n}</button>`).join("")}<span class="pcsp"></span>${ordini.map(([k, n]) => `<button class="chipbtn${st.ord === k ? " on" : ""}" data-o="${k}">${n}</button>`).join("")}</div>`;
+      h += L.length ? L.map((x) => rigaCat16(D, x)).join("") : `<div class="vuoto">Nessuna giocata in questa categoria${st.f !== "tutti" ? " con questo filtro" : ""}.</div>`;
+      h += `<div class="cap">Tocca una riga per vedere perché e la quota. Stima = valore atteso in partita; Media = stagione; Ult. = media delle ultime partite (▲ in forma, ▼ in calo).</div><div class="cap">App v${VERSIONE}</div>`;
+      APP.innerHTML = h; bindGiorni(); aggiungiToggle15();
+      APP.querySelectorAll("[data-cat]").forEach((b) => (b.onclick = () => { st.cat = b.dataset.cat; st.f = "tutti"; if (st.ord === "forma" && st.cat !== "Punti" && st.cat !== "Rimbalzi" && st.cat !== "Assist") st.ord = "prob"; ls.set("catPr", st.cat); draw(); window.scrollTo({ top: 0 }); }));
+      APP.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { st.f = b.dataset.f; draw(); }));
+      APP.querySelectorAll("[data-o]").forEach((b) => (b.onclick = () => { st.ord = b.dataset.o; draw(); }));
+      APP.querySelectorAll(".pk16 summary").forEach((sm) => sm.addEventListener("click", (ev) => { if (ev.target.closest("[data-add]")) ev.preventDefault(); }));
+    };
+    draw();
+  };
+  toggle15 = function () { const v = ls.get("pronVista", "categoria"); return `<div class="tabs" id="tg15" style="margin:8px 0"><button class="chipbtn${v === "categoria" ? " on" : ""}" data-pv="categoria">Per categoria</button><button class="chipbtn${v === "partita" ? " on" : ""}" data-pv="partita">Per partita</button><button class="chipbtn${v === "tipo" ? " on" : ""}" data-pv="tipo">Per tipo</button></div>`; };
+}

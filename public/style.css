@@ -503,3 +503,34 @@ html.chiaro .pfh2 .av{background:#fff}
 
 /* v155: numero di maglia */
 .nr{color:var(--mu,#8a93a6);font-weight:600;font-size:.8em;margin-right:5px;font-variant-numeric:tabular-nums}
+
+/* v157: Pronostici per categoria */
+.pccat{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}
+.pccat::-webkit-scrollbar{display:none}
+.pcb{flex:0 0 auto;border:1px solid var(--bd,#262c3a);background:var(--card,#141824);color:var(--txt,#e8ecf4);border-radius:12px;padding:8px 12px;font:inherit;font-weight:600;font-size:14px;display:flex;gap:6px;align-items:center}
+.pcb em{font-style:normal;font-size:11px;opacity:.6;font-weight:500}
+.pcb.on{background:var(--or,#ff8a1f);border-color:var(--or,#ff8a1f);color:#111}
+.pcb.on em{opacity:.75}
+.pcflt{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:2px 0 10px}
+.pcsp{flex:1}
+.pk16{background:var(--card,#141824);border:1px solid var(--bd,#262c3a);border-radius:14px;margin:0 0 8px}
+.pk16>summary{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;list-style:none}
+.pk16>summary::-webkit-details-marker{display:none}
+.pk16.fin{opacity:.7}
+.pcf{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:46px}
+.pcf .ph{border-radius:50%;object-fit:cover}
+.pcl2{display:flex}.pcl2>*+*{margin-left:-10px}
+.pcm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.pcnm{font-size:15px;line-height:1.25}
+.pcl{color:var(--mu,#8a93a6);font-weight:500;font-size:13px;white-space:nowrap}
+.pcs{font-size:12px;color:var(--mu,#8a93a6)}
+.pcr{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:2px}
+.pcn{font-size:12px;display:inline-flex;gap:4px;align-items:baseline}
+.pcn i{font-style:normal;color:var(--mu,#8a93a6)}
+.pcn b{font-variant-numeric:tabular-nums}
+.pcc{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:0 0 auto}
+.pcp{font-size:22px;line-height:1;font-variant-numeric:tabular-nums}
+.pk16 b,.pcb{color:inherit}
+.pk16 summary{color:var(--txt);padding:10px 12px;font-size:inherit}
+.pcflt .chipbtn{padding:6px 11px;font-size:13px}
+.pcflt{row-gap:6px}
