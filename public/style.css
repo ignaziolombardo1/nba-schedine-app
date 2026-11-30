@@ -548,3 +548,8 @@ html.chiaro .pfh2 .av{background:#fff}
 .sintr>div{display:flex;flex-direction:column;gap:2px;min-width:0}
 .sintr>div:last-child{align-items:flex-end;text-align:right}
 .sintr b{font-size:17px;font-variant-numeric:tabular-nums}
+
+/* v159 studio per categoria */
+.stall{margin:12px 0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 10px}
+.stall>summary{padding:11px 2px;font-size:13px;font-weight:600}
+.stfl{margin:6px 0}

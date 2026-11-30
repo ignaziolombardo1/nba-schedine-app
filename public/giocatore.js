@@ -218,7 +218,7 @@ async function vistaStudio(id, force) {
   const picks = D.picks.filter((x) => x.g === id), r = p.r;
   const mer = ls.get("mercato", "Punti");
   let h = `<a class="back" href="#/"><i class="ti ti-chevron-left"></i>Partite</a>` + schedaPartita(D, p, picks[0], false);
-  const S = { p: "", g: "", s: "", q: "", i: "" }; // sezioni dello studio: p = Panoramica, g = Giocatori, s = Squadre, q = Quote e totale, i = Infortuni e note
+  const S = { p: "", pt: "", rb: "", as: "", s: "", g: "", q: "" }; // sezioni: p Panoramica, pt/rb/as giocatori per categoria, s Squadre, g Formazioni, q Quote e note
   S.p += sintesiPartita(D, p);
   { const best = [...picks].sort((a, b) => b.prob - a.prob)[0];
     if (best) S.p += `<div class="gdg" style="margin-top:10px"><div class="gt">Giocata migliore</div><div class="gx">${esc(best.testo)}</div><div class="gp"><b style="color:${colProb(best.prob)}">${Math.round(best.prob * 100)}%</b><span class="s">stima ${esc(best.stima)}</span></div><div class="gb"><i style="width:${Math.round(best.prob * 100)}%"></i></div></div>`; }
@@ -234,53 +234,64 @@ async function vistaStudio(id, force) {
         ds.map((x) => `<a href="#/giocatore/${esc(x.pid)}" style="text-align:left;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.nome)}${x.inf ? ` <span style="color:${AM}">⚠</span>` : ""}</a><b>${x.pts.media.toFixed(1).replace(".", ",")}</b><b>${x.reb.media.toFixed(1).replace(".", ",")}</b><b>${x.ast.media.toFixed(1).replace(".", ",")}</b>`).join("") + `</div></div>`;
     }).join("") + `<div class="cap" style="margin:8px 0 0">Medie della stagione per partita. Tocca un giocatore per aprire la sua pagina.</div></div>`;
   }
-  // 2) consigli della partita divisi per tipo
-  const gruppi = { p: ["Partita", (x) => ["Vincente", "Totale"].includes(x.tipo)], s: ["Squadre", (x) => x.tipo === "Squadra"], g: ["Giocatori", (x) => ["Punti", "Rimbalzi", "Assist"].includes(x.tipo)] };
-  let stt = ls.get("studioTab", "p"); if (!gruppi[stt]) stt = "p";
-  S.p += `<h2>Consigli partita</h2><div class="seg" id="sttab">${Object.entries(gruppi).map(([k, [n, f]]) => `<a data-stt="${k}"${k === stt ? ' class="on"' : ""}>${n} <span class="s">${picks.filter(f).length}</span></a>`).join("")}</div><div id="stc"></div>`;
+  { const top = [...picks].sort((a, b) => b.prob - a.prob).slice(0, 4); if (top.length) S.p += `<h2>Le più probabili</h2>` + top.map((x) => rigaCat16(D, x)).join("") + `<div class="cap">Le giocate per giocatore e per squadra sono nelle sezioni Punti, Rimbalzi, Assist e Squadre.</div>`; }
   S.s += `<h2>Confronto tra le squadre</h2><div id="conf14"><div class="skel" style="height:120px"></div></div>`;
   S.q += `<div id="lin14"></div><div id="arb14"></div>`;
   S.s += `<h2>Testa a testa</h2><div id="h2h"><div class="skel" style="height:70px"></div></div>`;
   S.s += `<h2>Ultimi incontri</h2><div id="ultime"><div class="skel" style="height:90px"></div></div>`;
   const lt = D.linee["tot_" + p.casa] ?? (r.mk && r.mk.tot ? r.mk.tot.linea : undefined), lineaT = ls.get("L_tot_" + id, lt ?? "");
   S.q += `<h2>Totale e spread</h2><div class="card"><div class="s">Over/Under (punti totali)</div>${gauge(r.totale, lineaT)}<div id="totp" class="s"></div><input class="linea" id="lt" inputmode="decimal" placeholder="Linea Over/Under (es. 224.5)" value="${esc(lineaT)}">${mercatoPartita(p)}</div>`;
-  if (p.giocatori.length) {
-    S.g += `<h2>Giocatori</h2><div class="tabs">${Object.keys(MERC).map((m) => `<button class="chipbtn${m === mer ? " on" : ""}" data-m="${m}">${m}</button>`).join("")}</div>`;
-    const c = MERC[mer];
-    for (const sq of [p.casa, p.trasf]) {
-      S.g += `<div class="sub">${esc(T(D, sq).n)}</div>`;
-      S.g += p.giocatori.filter((x) => x.sq === sq).slice(0, 10).map((x) => schedaGiocatore(D, id, x, mer, c)).join("");
+  const CATS = { pt: ["Punti", "Punti"], rb: ["Rimbalzi", "Rimbalzi"], as: ["Assist", "Assist"] };
+  for (const [k, [tipo, mer2]] of Object.entries(CATS)) {
+    S[k] += `<div class="stfl" id="stf-${k}"></div><div id="stl-${k}"></div>`;
+    if (p.giocatori.length) {
+      const c = MERC[mer2];
+      S[k] += `<details class="stall"><summary>Tutti i giocatori · linea personalizzata</summary>` + [p.casa, p.trasf].map((sq) => `<div class="sub">${esc(T(D, sq).n)}</div>` + p.giocatori.filter((x) => x.sq === sq).slice(0, 10).map((x) => schedaGiocatore(D, id, x, mer2, c)).join("")).join("") + `</details>`;
     }
   }
-  if (p.inf && p.inf.length) S.i += `<h2>Infortuni segnalati</h2>` + p.inf.map((i) => `<div class="card" style="padding:9px 12px"><b>${esc(i.nome)}</b> <span class="s">(${esc(T(D, i.sq).b)})</span> <span style="color:${i.stato === "out" ? RD : AM}">${i.stato === "out" ? "Fuori, escluso dai calcoli" : "In dubbio, ancora incluso"}</span><div class="s">${esc(i.dettaglio)}</div></div>`).join("");
+  S.s = `<div id="stl-s"></div>` + S.s;
+  if (p.inf && p.inf.length) S.q += `<h2>Infortuni segnalati</h2>` + p.inf.map((i) => `<div class="card" style="padding:9px 12px"><b>${esc(i.nome)}</b> <span class="s">(${esc(T(D, i.sq).b)})</span> <span style="color:${i.stato === "out" ? RD : AM}">${i.stato === "out" ? "Fuori, escluso dai calcoli" : "In dubbio, ancora incluso"}</span><div class="s">${esc(i.dettaglio)}</div></div>`).join("");
   const note = ["Infortuni: l'app legge l'elenco di ESPN ed esclude chi è «out». Controlla le ultime notizie e le formazioni poco prima della partita.", "Riposo: è considerato solo il back-to-back (squadra che ha giocato ieri, circa un punto in meno).", "Rimbalzi e assist: stima semplice basata sulla media e sul ritmo di gioco, meno precisa dei punti.", "Quote bookmaker: la stima finale unisce il modello (40%) e il mercato (60%). Se le due stime sono molto distanti, di solito il mercato sa qualcosa che il modello non vede (infortuni, formazioni): fidati meno della giocata."];
   if (Math.abs(r.margine) >= 10) note.push("Margine stimato ampio: nei finali sbilanciati i titolari possono giocare meno minuti, con rischio per gli over sui giocatori.");
   if (Math.abs(r.margine) < 3) note.push("Partita molto equilibrata: lo spread è poco affidabile, conta di più il totale.");
   for (const s of [p.casa, p.trasf]) if ((D.b2b || []).includes(s)) note.push(`${T(D, s).b} ha giocato ieri: stima ridotta di circa 1.2 punti.`);
-  S.i += `<h2>Da controllare prima di decidere</h2><div class="cap" style="display:grid;gap:6px">${note.map((n) => `<div>• ${esc(n)}</div>`).join("")}</div>`;
-  { const sez = [["p", "Panoramica", picks.length], ["g", "Giocatori", p.giocatori.length], ["s", "Squadre", ""], ["q", "Quote", ""], ["i", "Note", (p.inf || []).length || ""]];
+  S.q += `<h2>Da controllare prima di decidere</h2><div class="cap" style="display:grid;gap:6px">${note.map((n) => `<div>• ${esc(n)}</div>`).join("")}</div>`;
+  { const nT = (t) => picks.filter((x) => x.tipo === t).length, sez = [["p", "Panoramica", picks.length], ["pt", "Punti", nT("Punti")], ["rb", "Rimbalzi", nT("Rimbalzi")], ["as", "Assist", nT("Assist")], ["s", "Squadre", nT("Squadra") + nT("Totale") + nT("Vincente")], ["g", "Formazioni", p.giocatori.length], ["q", "Quote e note", (p.inf || []).length || ""]];
     let at = ls.get("studioSez", "p"); if (!S[at]) at = "p";
     h += `<div class="stbar" id="stbar">${sez.map(([k, n, c]) => `<button class="stb${k === at ? " on" : ""}" data-sez="${k}">${n}${c !== "" ? `<em>${c}</em>` : ""}</button>`).join("")}</div>` + sez.map(([k]) => `<div class="stsec" data-sec="${k}"${k === at ? "" : " hidden"}>${S[k]}</div>`).join(""); }
   APP.innerHTML = h;
   APP.querySelectorAll("[data-sez]").forEach((b) => (b.onclick = () => { ls.set("studioSez", b.dataset.sez); APP.querySelectorAll("[data-sez]").forEach((x) => x.classList.toggle("on", x === b)); APP.querySelectorAll(".stsec").forEach((e) => { e.hidden = e.dataset.sec !== b.dataset.sez; }); const bar = $("#stbar"); if (bar) bar.scrollIntoView({ block: "start", behavior: "smooth" }); }));
   if (typeof rosaUfficiale === "function") rosaUfficiale(D, p, picks);
-  const contStudio = (k) => {
-    const l = picks.filter(gruppi[k][1]); if (!l.length) return `<div class="vuoto">Nessuna giocata sopra la soglia in questa sezione.</div>`;
-    if (k === "p") return [...raggruppa(l)].filter(([, v]) => v.length).map(([t, v]) => `<div class="sub">${esc(t)}</div>` + v.map((x) => cardPick(x) + perche(x)).join("")).join("");
-    return [p.casa, p.trasf].map((sq) => { const v = l.filter((x) => x.squadra === sq); return v.length ? `<div class="sub lg">${logo(sq, 20)}<b>${esc(T(D, sq).n)}</b></div>` + v.map((x) => cardPick(x) + perche(x)).join("") : ""; }).join("");
+  const stF = {}, stO = {};
+  const nomiT = { Vincente: "Chi vince", Totale: "Punti totali", Squadra: "Punti delle squadre" };
+  const rendiCat = (k) => {
+    const el = $("#stl-" + k); if (!el) return;
+    if (k === "s") {
+      const bl = ["Vincente", "Totale", "Squadra"].map((t) => [t, picks.filter((x) => x.tipo === t).sort((a, b) => b.prob - a.prob)]).filter(([, v]) => v.length);
+      el.innerHTML = bl.length ? bl.map(([t, v]) => `<h2>${nomiT[t]}</h2>` + v.map((x) => rigaCat16(D, x)).join("")).join("") : `<div class="vuoto">Nessuna giocata sopra la soglia per le squadre.</div>`;
+    } else {
+      const tipo = CATS[k][0], gioc = picks.filter((x) => x.tipo === tipo), sf = stF[k] || "tutti", so = stO[k] || "prob";
+      let l = sf === "tutti" ? gioc : gioc.filter((x) => x.squadra === sf);
+      const fv = (x) => { const f = formaPick16(x); return f ? f.v : -9; };
+      l = [...l].sort((a, b) => so === "forma" ? fv(b) - fv(a) : b.prob - a.prob);
+      const fl = $("#stf-" + k);
+      if (fl) fl.innerHTML = gioc.length ? `<div class="pcflt">${[["tutti", "Tutte"], [p.casa, T(D, p.casa).b], [p.trasf, T(D, p.trasf).b]].map(([v, n]) => `<button class="chipbtn${sf === v ? " on" : ""}" data-sf="${esc(v)}">${esc(n)}</button>`).join("")}<span class="pcsp"></span>${[["prob", "Più probabili"], ["forma", "Più in forma"]].map(([v, n]) => `<button class="chipbtn${so === v ? " on" : ""}" data-so="${v}">${n}</button>`).join("")}</div>` : "";
+      el.innerHTML = l.length ? l.map((x) => rigaCat16(D, x)).join("") + `<div class="cap">Tocca una riga per la quota e il perché. Stima = valore atteso; Media = stagione; Ult. = ultime partite (▲ in forma, ▼ in calo).</div>` : `<div class="vuoto">Nessuna giocata ${tipo.toLowerCase()} sopra la soglia${sf !== "tutti" ? " per questa squadra" : ""}. Usa «Tutti i giocatori» qui sotto per scegliere una linea.</div>`;
+      if (fl) { fl.querySelectorAll("[data-sf]").forEach((b) => (b.onclick = () => { stF[k] = b.dataset.sf; rendiCat(k); })); fl.querySelectorAll("[data-so]").forEach((b) => (b.onclick = () => { stO[k] = b.dataset.so; rendiCat(k); })); }
+    }
+    el.querySelectorAll(".pk16 summary").forEach((sm) => sm.addEventListener("click", (ev) => { if (ev.target.closest("[data-add]")) ev.preventDefault(); }));
   };
-  $("#stc").innerHTML = contStudio(stt);
+  const rendiTutte = () => { ["pt", "rb", "as", "s"].forEach(rendiCat); };
+  rendiTutte(); APP.querySelectorAll(".stsec[data-sec=p] .pk16 summary").forEach((sm) => sm.addEventListener("click", (ev) => { if (ev.target.closest("[data-add]")) ev.preventDefault(); }));
   if (p.stato === "post") { // a fine partita le giocate sui giocatori diventano verdi o rosse
     const pl = picks.filter((x) => ["Punti", "Rimbalzi", "Assist"].includes(x.tipo)).slice(0, 24);
     if (pl.length) fetch("/api/valuta-giocate", { method: "POST", body: JSON.stringify({ legs: pl.map(legDa) }) }).then((r) => r.json()).then((j) => {
       (j.esiti || []).forEach((e, i) => { if (pl[i] && (e.esito === 0 || e.esito === 1)) ESPL.set(pl[i].id, e.esito); });
-      const el = $("#stc"); if (el) el.innerHTML = contStudio(ls.get("studioTab", "p") in gruppi ? ls.get("studioTab", "p") : "p");
+      rendiTutte();
     }).catch(() => {});
   }
-  APP.querySelectorAll("[data-stt]").forEach((b) => b.onclick = () => { ls.set("studioTab", b.dataset.stt); APP.querySelectorAll("[data-stt]").forEach((x) => x.classList.toggle("on", x === b)); $("#stc").innerHTML = contStudio(b.dataset.stt); });
   aggiornaTot(r);
   $("#lt").oninput = (e) => { ls.set("L_tot_" + id, e.target.value); aggiornaTot(r); };
-  APP.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { ls.set("mercato", b.dataset.m); vistaStudio(id); });
   APP.querySelectorAll("input[data-lk]").forEach((i) => i.oninput = () => { ls.set("L_" + i.dataset.lk, i.value); probLinea(i); });
   APP.querySelectorAll("input[data-lk]").forEach(probLinea);
   api(`/api/h2h?a=${p.casa}&b=${p.trasf}`, 600000).then((H) => {
