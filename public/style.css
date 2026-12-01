@@ -553,3 +553,12 @@ html.chiaro .pfh2 .av{background:#fff}
 .stall{margin:12px 0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 10px}
 .stall>summary{padding:11px 2px;font-size:13px;font-weight:600}
 .stfl{margin:6px 0}
+/* v160 tabellino Live: colonne fisse, 3P su una riga, nome troncato */
+.card.fz .bx{table-layout:fixed}
+.card.fz .bx th,.card.fz .bx td{white-space:nowrap}
+.card.fz .bx th:nth-child(1),.card.fz .bx td.nm{width:auto}
+.card.fz .bx th:nth-child(n+2),.card.fz .bx td:nth-child(n+2){width:30px}
+.card.fz .bx th:nth-child(5),.card.fz .bx td:nth-child(5){width:38px}
+.card.fz .bx th:nth-child(9),.card.fz .bx td:nth-child(9){width:32px}
+.card.fz .bx td.nm{overflow:hidden}
+.card.fz .nmi{min-width:0}.card.fz .nmi>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
