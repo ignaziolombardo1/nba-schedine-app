@@ -108,7 +108,7 @@ async function vistaLive(primo = true) {
   if (!location.hash.startsWith("#/live")) return;
   aggiornaStoriaLive(D); aggiornaCronaca(D);
   const B = []; // blocchi con chiave: si riscrive solo quello che cambia, così la pagina non lampeggia
-  B.push(["top", topBar(D) + bottoneDivano() + novitaLive() + `<div class="cap" style="margin-top:0">Si aggiorna da solo ogni 6 secondi (ESPN pubblica i dati ogni 10-20 secondi circa). Le probabilità tengono conto di punteggio, tempo rimasto e minuti giocati.</div>`]);
+  B.push(["top", topBar(D) + bottoneDivano() + novitaLive() + `<div class="cap" style="margin-top:0">Si aggiorna da solo.</div>`]);
   if (D.partite.length && typeof stripLive === "function") B.push(["strip", stripLive(D)]);
   if (!D.partite.length) {
     let h = `<div class="vuoto"><b>Nessuna partita in corso.</b><br>Oggi: ${D.totali} partite, ${D.finite} finite.</div>`;
@@ -117,10 +117,14 @@ async function vistaLive(primo = true) {
   }
   B.push(["mie", mieGiocateLive(D)]);
   for (const p of D.partite) {
-    let h = formazioniLive(D, p) + grafLive(p) + cronacaHtml(p.id);
-    if (p.segnali && p.segnali.length) h += `<div class="sub"><span class="pill" style="color:${OR}"><span class="dot"></span>Segnali live</span> <span class="s">nati durante la partita</span></div>` + p.segnali.map(rigaSegnale).join("");
+    const tabs = window.__lvTab ||= {}, at = tabs[p.id] || "g";
     const picks = [...p.picks].sort((a, b) => (a.pLive >= 0.995) - (b.pLive >= 0.995) || b.pLive - a.pLive);
-    if (picks.length) h += `<div class="sub">Le nostre giocate su questa partita</div>` + picks.map(rigaLive).join("");
+    let gi = "";
+    if (p.segnali && p.segnali.length) gi += `<div class="sub"><span class="pill" style="color:${OR}"><span class="dot"></span>Segnali live</span> <span class="s">nati durante la partita</span></div>` + p.segnali.map(rigaSegnale).join("");
+    if (picks.length) gi += `<div class="sub">Le nostre giocate su questa partita</div>` + picks.map(rigaLive).join("");
+    if (!gi) gi = `<div class="vuoto">Nessuna giocata consigliata per questa partita.</div>`;
+    const sez = { g: ["Giocate", gi], t: ["Tabellino", formazioniLive(D, p)], c: ["Cronaca", cronacaHtml(p.id)], r: ["Andamento", grafLive(p)] };
+    let h = `<div class="lvtabs">${Object.entries(sez).map(([k, [n]]) => `<button class="lvtb${k === at ? " on" : ""}" data-lvt="${k}" data-lvg="${p.id}">${n}</button>`).join("")}</div>` + sez[at][1];
     h += `<a class="btn" style="display:block;text-align:center" href="#/partita/${p.id}">Apri lo studio di questa partita</a>`;
     B.push(["g" + p.id, schedaLive(D, p) + `<div class="lvdet" id="lvd${p.id}"${liveAperte.has(String(p.id)) ? "" : " hidden"}>${h}</div>`]);
   }
@@ -274,3 +278,5 @@ async function vistaDiag() {
 
 
 
+
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-lvt]"); if (!b) return; e.preventDefault(); (window.__lvTab ||= {})[b.dataset.lvg] = b.dataset.lvt; if (location.hash.startsWith("#/live")) { clearTimeout(timer); vistaLive(false); } });

@@ -562,3 +562,8 @@ html.chiaro .pfh2 .av{background:#fff}
 .card.fz .bx th:nth-child(9),.card.fz .bx td:nth-child(9){width:32px}
 .card.fz .bx td.nm{overflow:hidden}
 .card.fz .nmi{min-width:0}.card.fz .nmi>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+
+/* v162 Live a schede */
+.lvtabs{display:flex;gap:6px;margin:8px 0 10px;overflow-x:auto}
+.lvtb{flex:1;white-space:nowrap;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--mut);font:600 13px Inter,sans-serif}
+.lvtb.on{background:var(--or);border-color:var(--or);color:#111}
