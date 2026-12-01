@@ -523,8 +523,7 @@ function blocchiProfilo() {
 
 // ---- 42. Home su misura
 const BLOCCHI_HOME = [["budget", "Avviso del budget"], ["radar", "Radar del valore"], ["aperte", "Giocate aperte"], ["giorno", "Giocata del giorno"], ["mercato", "Confronto con i bookmaker"], ["pref", "Preferiti"], ["news", "Notizie dei preferiti"]];
-const HOME_OFF = ["radar", "mercato", "news", "giorno", "pref"]; // v161: Home semplice, questi blocchi si accendono dal Profilo
-const homeOn = (k) => { const v = ls.get("homeBl", {})[k]; return v === undefined ? !HOME_OFF.includes(k) : v !== 0; };
+const homeOn = (k) => (ls.get("homeBl", {})[k] !== 0);
 function cardHomeSuMisura() {
   return `<h2>Home su misura</h2><div class="card"><div class="cap" style="margin:0 0 6px">Scegli cosa vedere sopra le partite.</div><div class="tabs" style="flex-wrap:wrap">${BLOCCHI_HOME.map(([k, n]) => `<button class="chipbtn${homeOn(k) ? " on" : ""}" data-hb="${k}">${n}</button>`).join("")}</div></div>`;
 }
@@ -1629,16 +1628,4 @@ function rigaCat16(D, x) {
     draw();
   };
   toggle15 = function () { const v = ls.get("pronVista", "categoria"); return `<div class="tabs" id="tg15" style="margin:8px 0"><button class="chipbtn${v === "categoria" ? " on" : ""}" data-pv="categoria">Per categoria</button><button class="chipbtn${v === "partita" ? " on" : ""}" data-pv="partita">Per partita</button><button class="chipbtn${v === "tipo" ? " on" : ""}" data-pv="tipo">Per tipo</button></div>`; };
-}
-
-// ---- v161: Home semplice. «Le migliori di stasera»: la giocata più sicura di ogni partita non iniziata, in ordine di probabilità
-function topSera(D) {
-  const pre = new Set(D.partite.filter((p) => p.stato === "pre").map((p) => p.id));
-  if (!pre.size) return "";
-  const ok = (x) => pre.has(x.g) && !x.dubbio && !x.rischio && !x.soloAlta;
-  const per = new Map();
-  for (const x of D.picks.filter(ok).sort((a, b) => b.prob - a.prob)) if (!per.has(x.g)) per.set(x.g, x);
-  const l = [...per.values()].slice(0, 5);
-  if (!l.length) return "";
-  return `<h2>Le migliori di stasera</h2><div class="cap" style="margin:-4px 0 6px">La giocata più sicura di ogni partita, senza giocatori in dubbio.</div>` + l.map((x) => rigaCat16(D, x)).join("") + `<a class="btn" style="display:block;text-align:center;margin:6px 0 0" href="#/combo">Tutti i pronostici</a>`;
 }

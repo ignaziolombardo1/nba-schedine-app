@@ -130,14 +130,13 @@ function disegnaPartite(D, conPoll, daCache) {
   let h = topBar(D) + rigaEsplora() + giorniChips();
   if (!D.partite.length) h += `<div class="vuoto">Nessuna partita trovata per questo giorno. Prova un altro giorno.</div>`;
   h += avvisiDati(D, daCache);
-  h += bannerErrore(D) + (typeof avvisoBackup === "function" ? avvisoBackup() : "") + (homeOn("budget") ? avvisoBudget() : "") + (homeOn("radar") ? bannerRadar(D) : "") + (homeOn("aperte") ? riepilogoAperte(D) : "") + (typeof topSera === "function" ? topSera(D) : "");
+  h += bannerErrore(D) + (typeof avvisoBackup === "function" ? avvisoBackup() : "") + (homeOn("budget") ? avvisoBudget() : "") + (homeOn("radar") ? bannerRadar(D) : "") + (homeOn("aperte") ? riepilogoAperte(D) : "") + (homeOn("giorno") ? giocataDelGiorno(D) : "");
   if (homeOn("mercato")) { const m = confrontoMercato(D); if (m) h += `<details class="dt"><summary>Confronto con i bookmaker</summary>${m}</details>`; }
   if (D.partite.length && homeOn("pref")) h += riquadroPreferiti(D);
   h += `<div id="hnews"></div>`;
   for (const [t, st] of [["In corso", "in"], ["Da giocare", "pre"], ["Finite", "post"]]) {
     const l = D.partite.filter((p) => p.stato === st).sort((a, b) => partitaPreferita(b) - partitaPreferita(a)); if (!l.length) continue;
-    if (st === "post") h += `<details class="dt"><summary>Finite (${l.length})</summary>` + l.map((p) => schedaPartita(D, p, top(p.id), true)).join("") + `</details>`;
-    else h += `<h2 class="sez${st === "in" ? " live" : ""}">${st === "in" ? '<span class="dot"></span>' : ""}${t}<span class="n">${l.length}</span></h2>` + l.map((p) => schedaPartita(D, p, top(p.id), true)).join("");
+    h += `<h2 class="sez${st === "in" ? " live" : ""}">${st === "in" ? '<span class="dot"></span>' : ""}${t}<span class="n">${l.length}</span></h2>` + l.map((p) => schedaPartita(D, p, top(p.id), true)).join("");
   }
   if (D.ieri.length) {
     h += `<details class="dt"><summary>Risultati di ieri (${D.ieri.length})</summary>` + D.ieri.map((p) => `<div class="card"><div class="riga"><div class="lg">${logo(p.trasf, 28)}<b>${esc(p.trasf)}</b></div><b style="font-size:18px">${p.ptTr} - ${p.ptCasa}</b><div class="lg"><b>${esc(p.casa)}</b>${logo(p.casa, 28)}</div></div></div>`).join("") + `</details>`;
