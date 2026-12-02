@@ -117,7 +117,7 @@ async function vistaLive(primo = true) {
   }
   B.push(["mie", mieGiocateLive(D)]);
   for (const p of D.partite) {
-    const tabs = window.__lvTab ||= {}, at = tabs[p.id] || "g";
+    const tabs = window.__lvTab ||= {}, at = tabs[p.id] || "t";
     const picks = [...p.picks].sort((a, b) => (a.pLive >= 0.995) - (b.pLive >= 0.995) || b.pLive - a.pLive);
     let gi = "";
     if (p.segnali && p.segnali.length) gi += `<div class="sub"><span class="pill" style="color:${OR}"><span class="dot"></span>Segnali live</span> <span class="s">nati durante la partita</span></div>` + p.segnali.map(rigaSegnale).join("");

@@ -160,3 +160,5 @@ Classifica privata del gruppo (serve un accesso/identità), notifiche per altri 
 - v162: Live più semplice: ogni partita aperta ha 4 schede (`.lvtabs`, `data-lvt`, stato in `window.__lvTab[id]`, default «Giocate»): Giocate (segnali + giocate nostre) | Tabellino | Cronaca | Andamento (grafico). Prima era tutto in una pagina lunga. Clic delegato in fondo a live.js, richiama `vistaLive(false)`. Didascalia in alto accorciata.
 
 - v163: annullata la Home semplice della v161 (`topSera`, `HOME_OFF`, «Finite» richiudibile): all'utente la Home com'era andava bene; il problema è la confusione DENTRO la partita una volta aperta. Home tornata come nella v160. Le schede del Live (v162) restano.
+
+- v164: nel Live la scheda aperta di default è «Tabellino» (prima «Giocate»).
