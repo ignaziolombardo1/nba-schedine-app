@@ -839,15 +839,31 @@ function verificaSerata(val) {
 }
 
 // ---- 3. schedina automatica: scegli la quota che vuoi, l'app propone la combinazione più probabile
-function proponiAuto(picks, qMin, nMax) {
-  const cand = picks.filter((x) => x.pid || x.tipo === "Squadra" || x.tipo === "Totale" || x.tipo === "Vincente").sort((a, b) => b.prob - a.prob).slice(0, 18), out = [], MARG = 0.93;
+// v167: probabilità corrette con i risultati veri (fasce <60, 60-70, 70-80, 80+), sistema «basta sbagliarne una», puntata consigliata
+const FASCE_CAL = [0, 0.6, 0.7, 0.8, 1.01];
+function calibraStorico(righe) {
+  const R = (righe || []).filter((r) => (r.esito === 0 || r.esito === 1) && r.prob > 0 && r.prob < 1), f = FASCE_CAL.slice(1).map(() => ({ n: 0, h: 0, e: 0 }));
+  for (const r of R) { const i = FASCE_CAL.findIndex((v, k) => r.prob >= v && r.prob < FASCE_CAL[k + 1]); if (i >= 0) { f[i].n++; f[i].h += r.esito; f[i].e += r.prob; } }
+  const K = 8, fat = f.map((g) => Math.max(0.8, Math.min(1.15, (g.h + K) / (g.e + K))));
+  return { n: R.length, fat, usa: R.length >= 20, f };
+}
+function proponiAuto(picks, qMin, nMax, opt = {}) {
+  const pc = opt.cal && opt.cal.usa ? (x) => { const i = FASCE_CAL.findIndex((v, k) => x.prob >= v && x.prob < FASCE_CAL[k + 1]); return Math.max(0.05, Math.min(0.97, x.prob * opt.cal.fat[Math.max(0, i)])); } : (x) => x.prob;
+  const cand = picks.filter((x) => x.pid || x.tipo === "Squadra" || x.tipo === "Totale" || x.tipo === "Vincente").sort((a, b) => pc(b) - pc(a)).slice(0, 18), out = [], MARG = 0.93, minLegs = opt.sistema ? 3 : 2;
   const scegli = (start, cur) => {
-    if (cur.length >= 2) { const p = cur.reduce((a, x) => a * x.prob, 1), q = cur.reduce((a, x) => a / x.prob * MARG, 1); if (q >= qMin) out.push({ legs: cur.slice(), p, q }); }
+    if (cur.length >= minLegs) {
+      const ps = cur.map(pc), p = ps.reduce((a, v) => a * v, 1), q = cur.reduce((a, x) => a / x.prob * MARG, 1);
+      if (q >= qMin) {
+        const o = { legs: cur.slice(), p, q };
+        if (opt.sistema) { const n = cur.length, qs = cur.map((x) => MARG / x.prob), Q = qs.map((_, i) => qs.reduce((a, v, j) => (j === i ? a : a * v), 1)); o.sis = { n, pAlmeno: p + ps.reduce((t, _, i) => t + (1 - ps[i]) * ps.reduce((a, v, j) => (j === i ? a : a * v), 1), 0), rTutte: Q.reduce((a, v) => a + v, 0) / n, rMin: Math.min(...Q) / n, rMax: Math.max(...Q) / n }; o.rank = o.sis.pAlmeno; } else o.rank = p;
+        out.push(o);
+      }
+    }
     if (cur.length >= nMax) return;
     for (let i = start; i < cand.length; i++) { const x = cand[i]; if (cur.some((y) => y.g === x.g)) continue; cur.push(x); scegli(i + 1, cur); cur.pop(); }
   };
   scegli(0, []);
-  out.sort((a, b) => b.p - a.p); const visti = new Set(), best = [];
+  out.sort((a, b) => b.rank - a.rank); const visti = new Set(), best = [];
   for (const o of out) { const k = o.legs.map((x) => x.id).sort().join(); if (visti.has(k)) continue; visti.add(k); best.push(o); if (best.length >= 3) break; }
   return best;
 }
@@ -855,16 +871,23 @@ async function vistaAuto() {
   const back = `<a class="back" href="#/combo"><i class="ti ti-chevron-left"></i>Consigli</a>`;
   APP.innerHTML = back + `<h2>Schedina automatica</h2>` + skel();
   let D; try { D = await dati(false); window.__D = D; } catch (e) { APP.innerHTML = back + errBox(e); return; }
+  let cal = { usa: false, n: 0 }; try { cal = calibraStorico((await api("/api/storico", 120000)).righe); } catch {}
   const pre = new Set(D.partite.filter((p) => p.stato === "pre").map((p) => p.id)), picks = (D.picks || []).filter((x) => pre.has(x.g));
-  const S = ls.get("autoSet", { q: 3, n: 3 });
+  const S = ls.get("autoSet", { q: 3, n: 3, sis: 0 });
   const disegna = () => {
-    const r = proponiAuto(picks, S.q, S.n);
+    const r = proponiAuto(picks, S.q, S.n, { cal, sistema: !!S.sis && S.n >= 3 });
+    const sis = !!S.sis && S.n >= 3, x1 = (v) => String(v.toFixed(2)).replace(".", ",");
+    const nota = cal.usa ? `Le percentuali sono corrette con i tuoi ${cal.n} risultati reali: dove il modello ha centrato meno del previsto, le giocate valgono un po' meno.` : `Per correggere le percentuali servono almeno 20 giocate chiuse nello storico (ora ${cal.n}): per ora uso quelle del modello.`;
     APP.innerHTML = back + `<h2>Schedina automatica</h2><div class="card"><div class="cap" style="margin:0 0 8px">Scegli quanto vuoi che paghi: l'app cerca la combinazione di giocate di partite diverse con la probabilità più alta che arrivi a quella quota (stimata con il margine tipico dei bookmaker).</div>
     <div class="s">Quota che vuoi raggiungere</div><div class="tabs">${[2, 3, 5, 8, 12].map((v) => `<button class="chipbtn${S.q === v ? " on" : ""}" data-q="${v}">${v}</button>`).join("")}</div>
-    <div class="s" style="margin-top:6px">Giocate al massimo</div><div class="tabs">${[2, 3, 4, 5].map((v) => `<button class="chipbtn${S.n === v ? " on" : ""}" data-n="${v}">${v}</button>`).join("")}</div></div>` +
-      (r.length ? r.map((o, i) => `<div class="card"><div class="riga" style="margin-bottom:6px"><b>Proposta ${i + 1}</b><span><b style="color:${colProb(o.p)}">${pct(o.p)}</b> <span class="s">tutte centrate · quota circa ${o.q.toFixed(2)}</span></span></div>${o.legs.map((x) => `<div class="riga rg" style="gap:8px"><span style="min-width:0"><span class="s">${esc(x.partita)}</span><br>${esc(x.testo)}</span><b style="color:${colProb(x.prob)}">${pct(x.prob)}</b></div>`).join("")}<button class="btn" data-usa="${i}" style="margin:8px 0 0">Usa questa schedina</button></div>`).join("") : `<div class="vuoto">Con queste scelte non c'è nessuna combinazione. Abbassa la quota o aumenta il numero di giocate.</div>`);
+    <div class="s" style="margin-top:6px">Giocate al massimo</div><div class="tabs">${[2, 3, 4, 5].map((v) => `<button class="chipbtn${S.n === v ? " on" : ""}" data-n="${v}">${v}</button>`).join("")}</div>
+    <div class="s" style="margin-top:6px">Tipo</div><div class="tabs"><button class="chipbtn${!sis ? " on" : ""}" data-sis="0">Multipla (tutte)</button><button class="chipbtn${sis ? " on" : ""}" data-sis="1"${S.n < 3 ? " disabled" : ""}>Sistema: ne puoi sbagliare una</button></div>
+    ${sis ? `<div class="cap" style="margin:6px 0 0">Il sistema gioca tutte le combinazioni con una giocata in meno: se ne sbagli una vinci comunque qualcosa, ma incassi meno se le prendi tutte. Con 3 o più giocate.</div>` : S.n < 3 ? `<div class="cap" style="margin:6px 0 0">Il sistema serve almeno 3 giocate.</div>` : ""}
+    <div class="cap" style="margin:6px 0 0">${nota}</div></div>` +
+      (r.length ? r.map((o, i) => `<div class="card"><div class="riga" style="margin-bottom:6px"><b>Proposta ${i + 1}</b><span>${sis ? `<b style="color:${colProb(o.sis.pAlmeno)}">${pct(o.sis.pAlmeno)}</b> <span class="s">vinci qualcosa · tutte ${pct(o.p)}</span>` : `<b style="color:${colProb(o.p)}">${pct(o.p)}</b> <span class="s">tutte centrate · quota circa ${o.q.toFixed(2)}</span>`}</span></div>${o.legs.map((x) => `<div class="riga rg" style="gap:8px"><span style="min-width:0"><span class="s">${esc(x.partita)}</span><br>${esc(x.testo)}</span><b style="color:${colProb(x.prob)}">${pct(x.prob)}</b></div>`).join("")}${sis ? `<div class="cap" style="margin:8px 0 0">Per 1 € di puntata (diviso in ${o.sis.n} combinazioni): se le prendi tutte incassi circa <b>${x1(o.sis.rTutte)} €</b>; se ne sbagli una incassi tra <b>${x1(o.sis.rMin)} €</b> e <b>${x1(o.sis.rMax)} €</b>${o.sis.rMax < 1 ? ", cioè perdi comunque parte della puntata" : ""}. Quote stimate, non quelle del tuo sito.</div>` : ""}<div class="cap" style="margin:6px 0 0">Puntata: ${puntataCons(sis ? o.sis.pAlmeno : o.p)}</div><button class="btn" data-usa="${i}" style="margin:8px 0 0">Usa questa schedina</button></div>`).join("") : `<div class="vuoto">Con queste scelte non c'è nessuna combinazione. Abbassa la quota o aumenta il numero di giocate.</div>`);
     APP.querySelectorAll("[data-q]").forEach((b) => b.onclick = () => { S.q = +b.dataset.q; ls.set("autoSet", S); disegna(); });
     APP.querySelectorAll("[data-n]").forEach((b) => b.onclick = () => { S.n = +b.dataset.n; ls.set("autoSet", S); disegna(); });
+    APP.querySelectorAll("[data-sis]").forEach((b) => b.onclick = () => { S.sis = +b.dataset.sis; ls.set("autoSet", S); disegna(); });
     APP.querySelectorAll("[data-usa]").forEach((b) => b.onclick = () => { const o = r[+b.dataset.usa]; ls.set("mia", o.legs.map((x) => legDa(x))); barraMia(); location.hash = "#/mia"; });
   };
   disegna();
