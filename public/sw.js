@@ -1,11 +1,29 @@
-const V = "nba-v165";
+const V = "nba-v166";
 const SHELL = ["/", "/style.css", "/core.js", "/mia.js", "/partite.js", "/conto.js", "/statistiche.js", "/strumenti.js", "/giocatore.js", "/live.js", "/esplora.js", "/idee.js", "/app.js", "/manifest.webmanifest", "/icon-192.png", "/apple-touch-icon.png"];
-self.addEventListener("install", (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
-self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
+const IMG = "nba-img"; // loghi, foto, font e icone: restano tra una versione e l'altra
+self.addEventListener("install", (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())); });
+self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V && k !== IMG).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
+// v166: l'app si apre subito dalla copia salvata e si aggiorna in sottofondo (prima aspettava sempre la rete)
+async function taglia(c) { const ks = await c.keys(); if (ks.length > 700) await Promise.all(ks.slice(0, ks.length - 600).map((k) => c.delete(k))); }
 self.addEventListener("fetch", (e) => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/api/")) return;
-  e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(V).then((ch) => ch.put(e.request, c)); return r; }).catch(() => caches.match(e.request)));
+  const q = e.request, u = new URL(q.url);
+  if (q.method !== "GET") return;
+  if (u.origin === location.origin) {
+    if (u.pathname.startsWith("/api/") || q.cache === "no-store" || q.cache === "reload") return; // le richieste «senza cache» (controllo versione) vanno in rete
+    e.respondWith(caches.open(V).then(async (c) => {
+      const hit = await c.match(q);
+      const rete = fetch(q, { cache: "no-cache" }).then((r) => { if (r.ok) c.put(q, r.clone()); return r; }).catch(() => null);
+      if (hit) { e.waitUntil(rete); return hit; }
+      return (await rete) || Response.error();
+    }));
+    return;
+  }
+  if (/(^|\.)espncdn\.com$|^cdn\.jsdelivr\.net$|^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) {
+    e.respondWith(caches.open(IMG).then(async (c) => {
+      const hit = await c.match(q); if (hit) return hit;
+      try { const r = await fetch(q); if (r.ok || r.type === "opaque") { c.put(q, r.clone()); if (Math.random() < 0.02) e.waitUntil(taglia(c)); } return r; } catch (err) { return Response.error(); }
+    }));
+  }
 });
 
 // notifiche: il server avvisa senza testo, qui si scarica l'ultimo avviso e lo si mostra
