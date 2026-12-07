@@ -1629,3 +1629,31 @@ function rigaCat16(D, x) {
   };
   toggle15 = function () { const v = ls.get("pronVista", "categoria"); return `<div class="tabs" id="tg15" style="margin:8px 0"><button class="chipbtn${v === "categoria" ? " on" : ""}" data-pv="categoria">Per categoria</button><button class="chipbtn${v === "partita" ? " on" : ""}" data-pv="partita">Per partita</button><button class="chipbtn${v === "tipo" ? " on" : ""}" data-pv="tipo">Per tipo</button></div>`; };
 }
+
+// ---- v165: «Consigliato per questa partita» in cima allo studio. Giocatori sopra il 65% (non in dubbio, presenza sicura); se nessuno convince lo dice e propone squadra/totali/vincente.
+const SOGLIA_CONS = 0.65;
+function puntataCons(prob) {
+  const u = prob >= 0.8 ? 3 : prob >= 0.72 ? 2 : 1, lim = +(ls.get("budget", {}).perdita || 0);
+  if (!lim) return `fino a ${u} ${u === 1 ? "unità" : "unità"} <span class="s">(1 unità = 1% del tuo budget mensile)</span>`;
+  const resto = lim - Math.max(0, -nettoMese());
+  if (resto <= 0) return `<span style="color:${RD}">limite mensile raggiunto: meglio non puntare</span>`;
+  const e = Math.max(0.5, Math.round(resto * 0.01 * u * 2) / 2);
+  return `fino a <b>${String(e).replace(".", ",")} €</b>`;
+}
+function consigliPartita(D, p, L) {
+  if (p.stato !== "pre") return "";
+  const riga = (x) => {
+    const f = formaPick16(x), tag = f ? (f.k === "su" ? ` <span style="color:${GR}">▲ in forma</span>` : f.k === "giu" ? ` <span style="color:${AM}">▼ in calo</span>` : "") : "";
+    return `<div class="cns"><div class="riga" style="align-items:flex-start;gap:10px"><div style="min-width:0"><b>${testoLink15(x)}</b>${tag}<div class="s">${esc(NOMI15[x.tipo] || x.tipo)} · stima ${esc(x.stima)}</div><div class="s">Puntata: ${puntataCons(x.prob)}</div></div><span style="display:flex;align-items:center;gap:8px;flex-shrink:0"><b style="color:${colProb(x.prob)};font-size:22px">${pct(x.prob)}</b>${addBtn(x)}</span></div></div>`;
+  };
+  const gioc = [], viste = new Set();
+  for (const x of L.filter((q) => q.pid && ["Punti", "Rimbalzi", "Assist"].includes(q.tipo) && q.prob >= SOGLIA_CONS && !q.dubbio && !q.rischio).sort((a, b) => (b.prob + formaLeg(b) * 0.03) - (a.prob + formaLeg(a) * 0.03))) { if (viste.has(x.pid)) continue; viste.add(x.pid); gioc.push(x); if (gioc.length === 3) break; }
+  let h = `<div class="card cons"><div class="s" style="color:${OR};font-weight:600">⭐ Consigliato per questa partita</div>`;
+  if (gioc.length) h += gioc.map(riga).join("") + `<div class="cap" style="margin:6px 0 0">Giocatori con almeno il ${Math.round(SOGLIA_CONS * 100)}% di probabilità, in campo e senza dubbi. La puntata è un tetto prudente, non una garanzia.</div>`;
+  else {
+    const sq = []; for (const t of ["Vincente", "Totale", "Squadra"]) { const b = L.filter((q) => q.tipo === t && q.prob >= 0.6).sort((a, c) => c.prob - a.prob)[0]; if (b) sq.push(b); }
+    h += `<div style="margin:6px 0 4px"><b>Per questa partita non ho giocatori da consigliarti.</b></div>`;
+    h += sq.length ? `<div class="cap" style="margin:0 0 4px">Puoi giocare invece:</div>` + sq.map(riga).join("") : `<div class="cap" style="margin:0">Nemmeno sulle squadre c'è una giocata convincente: per questa partita è meglio non giocare.</div>`;
+  }
+  return h + `</div>`;
+}

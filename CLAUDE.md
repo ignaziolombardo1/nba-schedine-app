@@ -162,3 +162,5 @@ Classifica privata del gruppo (serve un accesso/identità), notifiche per altri 
 - v163: annullata la Home semplice della v161 (`topSera`, `HOME_OFF`, «Finite» richiudibile): all'utente la Home com'era andava bene; il problema è la confusione DENTRO la partita una volta aperta. Home tornata come nella v160. Le schede del Live (v162) restano.
 
 - v164: nel Live la scheda aperta di default è «Tabellino» (prima «Giocate»).
+
+- v165: «Consigliato per questa partita» in cima allo studio (`consigliPartita(D,p,L)` in fondo a idee.js, inserito in `vistaStudio` dopo la scheda; solo partite non iniziate): fino a 3 giocatori (Punti/Rimbalzi/Assist) con prob ≥ `SOGLIA_CONS` 65%, non in dubbio e senza `rischio`, con tag forma e puntata massima (`puntataCons`: 1-3 unità a seconda della probabilità; unità = 1% del residuo del budget mensile se impostato, altrimenti si mostra in unità). Se nessun giocatore passa: «Per questa partita non ho giocatori da consigliarti» e propone Vincente/Totale/Squadra ≥ 60%, o di non giocare.

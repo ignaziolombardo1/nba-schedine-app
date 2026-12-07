@@ -218,6 +218,7 @@ async function vistaStudio(id, force) {
   const picks = D.picks.filter((x) => x.g === id), r = p.r;
   const mer = ls.get("mercato", "Punti");
   let h = `<a class="back" href="#/"><i class="ti ti-chevron-left"></i>Partite</a>` + schedaPartita(D, p, picks[0], false);
+  if (typeof consigliPartita === "function") h += consigliPartita(D, p, picks);
   const S = { p: "", pt: "", rb: "", as: "", s: "", g: "", q: "" }; // sezioni: p Panoramica, pt/rb/as giocatori per categoria, s Squadre, g Formazioni, q Quote e note
   S.p += sintesiPartita(D, p);
   { const best = [...picks].sort((a, b) => b.prob - a.prob)[0];

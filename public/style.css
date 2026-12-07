@@ -567,3 +567,8 @@ html.chiaro .pfh2 .av{background:#fff}
 .lvtabs{display:flex;gap:6px;margin:8px 0 10px;overflow-x:auto}
 .lvtb{flex:1;white-space:nowrap;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--mut);font:600 13px Inter,sans-serif}
 .lvtb.on{background:var(--or);border-color:var(--or);color:#111}
+
+/* v165 consigliato per partita */
+.cons{border-color:var(--or);margin:10px 0}
+.cons .cns+.cns{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.cons .cns:first-of-type{margin-top:8px}
