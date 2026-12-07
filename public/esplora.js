@@ -4,6 +4,7 @@
 function applicaAspetto() {
   const a = ls.get("aspetto", { tema: "scuro", testo: "normale" }), chiaro = a.tema === "chiaro" || (a.tema === "auto" && matchMedia("(prefers-color-scheme: light)").matches);
   document.documentElement.classList.toggle("chiaro", !!chiaro);
+  document.documentElement.classList.toggle("pro", a.grafica === "pro");
   const m = document.querySelector("main"); if (m) m.style.zoom = a.testo === "grande" ? "1.12" : a.testo === "molto" ? "1.25" : a.tema === "notte" ? "1.12" : "";
   if (typeof applicaNotte === "function") applicaNotte();
 }
