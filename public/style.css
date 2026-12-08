@@ -573,24 +573,19 @@ html.chiaro .pfh2 .av{background:#fff}
 .cons .cns+.cns{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
 .cons .cns:first-of-type{margin-top:8px}
 
-/* v168 grafica Pro (prova, si attiva da Impostazioni › Aspetto › Grafica) */
-html.pro{--bg:#070a12;--card:#0f1420;--line:#1e2638;--chip:#161d2c;--mut:#8f9ab1;--or:#ff8a2a}
-html.pro body{background:radial-gradient(120% 60% at 50% -10%,#141c30 0,#070a12 60%) fixed,#070a12;letter-spacing:.005em}
-html.pro .card,html.pro .best,html.pro details.dt>summary{background:linear-gradient(180deg,#121929,#0d121d);border:1px solid #1e2740;border-radius:20px;box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 10px 24px rgba(0,0,0,.28)}
-html.pro .card{padding:14px 16px}
-html.pro h2{font-size:17px;font-weight:700;letter-spacing:.01em}
-html.pro h2::before{width:3px;height:16px}
-html.pro .chipbtn,html.pro .lvtb,html.pro .tabs button{background:#111827;border:1px solid #1f2a40;color:#b9c2d6;border-radius:12px}
-html.pro .chipbtn.on,html.pro .lvtb.on{background:linear-gradient(180deg,#ff9a40,#ff7a1a);border-color:transparent;color:#1a0f04;box-shadow:0 4px 14px rgba(255,138,42,.28)}
-html.pro .dd{border-radius:18px;background:#0f1522;border:1px solid #1e2740}
-html.pro .dd.on{background:linear-gradient(180deg,#ff9a40,#ff7a1a);box-shadow:0 6px 18px rgba(255,138,42,.3)}
-html.pro .pill{background:#0b101a;border-color:#1e2740}
-html.pro .btn{background:#141b2b;border-color:#222c45;border-radius:14px;font-weight:600}
-html.pro .cons{border:1px solid rgba(255,138,42,.55);background:linear-gradient(180deg,#1a1710,#0f1420);box-shadow:0 0 0 1px rgba(255,138,42,.08),0 12px 28px rgba(255,138,42,.08)}
-html.pro .addl{width:32px;height:32px;background:rgba(255,138,42,.1);border-color:rgba(255,138,42,.6)}
-html.pro nav{background:rgba(10,14,22,.98);border-color:#1b2336;box-shadow:0 -10px 30px rgba(0,0,0,.45)}
-html.pro nav a.on{background:rgba(255,138,42,.12);box-shadow:none;color:#ffa04d}
-html.pro .st3,html.pro .tm.cr{border-radius:18px}
-html.pro .hn,html.pro .liveN,html.pro [data-sc]{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;letter-spacing:.01em}
-html.pro .card *,html.pro .best *{font-variant-numeric:tabular-nums}
-html.pro .stbar,html.pro .lvtabs{background:transparent}
+/* v168 grafica Compatta (si attiva da Impostazioni › Aspetto › Grafica) */
+.cmp2{padding:10px 12px;margin-bottom:8px;display:block}
+.cmp2 .l1{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
+.cmp2 .l1 .vs{flex:1;display:flex;align-items:center;justify-content:flex-end;gap:5px;color:var(--txt);font-size:13px;min-width:0;white-space:nowrap;overflow:hidden}.cmp2 .l1 .vs i{font-style:normal;color:var(--mut)}
+.cmp2 .vs2{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:14px}.cmp2 .vs2 i{font-style:normal;color:var(--mut)}.cmp2 .vs2 .pcx{color:var(--mut);font-weight:600}
+.cmp2 .l1 .vs b{font-weight:600}
+.cmp2 .p2{display:flex;align-items:center;gap:8px;margin-top:7px}
+.cmp2 .p2 b{flex:1;font-size:14px;font-weight:600;min-width:0}
+.cmp2 .pc2{font-size:16px;font-weight:700}
+html.cmp .cons{padding:10px 12px}
+html.cmp .cons .cns+.cns{margin-top:6px;padding-top:6px}
+html.cmp .cons .cns .s{margin:0}
+html.cmp .cons .cns .cmpd[hidden]{display:none}
+html.cmp .cons .cns .cmpd{margin-top:4px}
+html.cmp .cons .cns[data-cmpt]{cursor:pointer}
+html.cmp .cons .cns b{font-size:14px}

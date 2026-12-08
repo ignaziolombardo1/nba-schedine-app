@@ -1680,3 +1680,41 @@ function consigliPartita(D, p, L) {
   }
   return h + `</div>`;
 }
+
+// ---- v168 grafica Compatta (Impostazioni › Aspetto › Grafica): Home a righe con la giocata migliore subito sotto, studio partita con «Gioca questi» a una riga
+const cmpOn = () => ls.get("aspetto", {}).grafica === "compatta";
+(function () {
+  const origScheda = schedaPartita;
+  schedaPartita = function (D, p, topPick, cliccabile) {
+    if (!(cmpOn() && cliccabile && p.stato === "pre")) return origScheda(D, p, topPick, cliccabile);
+    const pc = Math.round(p.r.pw * 100), c = T(D, p.casa), v = T(D, p.trasf);
+    const pick = topPick ? `<div class="p2"><b class="mt" data-pk="${esc(topPick.id)}">${esc(topPick.testo)}</b><span class="pc2" style="color:${colProb(topPick.prob)}">${pct(topPick.prob)}</span>${addBtn(topPick)}</div>` : `<div class="s" style="margin-top:6px">Nessuna giocata consigliata</div>`;
+    return `<a class="card gm cmp2" href="#/partita/${p.id}" data-gid="${p.id}" data-st="pre"><div class="l1"><span class="pill" data-pill>${esc(String(p.ora).slice(-5))}</span>${campana(p.id)}<span class="vs"><b>${esc(c.b)} ${pc}%</b><i>–</i>${esc(v.b)} ${100 - pc}%</span></div>${pick}</a>`;
+  };
+  const origSch = schedaPartita;
+  schedaPartita = function (D, p, topPick, cliccabile) {
+    if (!(cmpOn() && !cliccabile && p.stato === "pre")) return origSch(D, p, topPick, cliccabile);
+    const pc = Math.round(p.r.pw * 100), c = T(D, p.casa), v = T(D, p.trasf);
+    return `<div class="card gm cmp2 st3c" data-gid="${p.id}" data-st="pre"><div class="l1"><span class="pill" data-pill>${esc(p.ora)}</span>${campana(p.id)}</div><div class="vs2"><a href="#/squadra/${esc(p.casa)}" style="display:flex;align-items:center;gap:6px;color:inherit">${logo(p.casa, 26)}<b>${esc(c.b)}</b></a><b class="pcx">${pc}%</b><i>–</i><b class="pcx">${100 - pc}%</b><a href="#/squadra/${esc(p.trasf)}" style="display:flex;align-items:center;gap:6px;color:inherit"><b>${esc(v.b)}</b>${logo(p.trasf, 26)}</a></div></div>`;
+  };
+  const origCons = consigliPartita;
+  consigliPartita = function (D, p, L) {
+    const h = origCons(D, p, L);
+    if (!cmpOn() || !h) return h;
+    const box = document.createElement("div"); box.innerHTML = h;
+    const card = box.querySelector(".cons"); if (!card) return h;
+    const tit = card.querySelector(".s"); if (tit) tit.textContent = "Gioca questi";
+    card.querySelectorAll(".cns").forEach((r) => {
+      const dett = document.createElement("div"); dett.className = "cmpd"; dett.hidden = true;
+      r.querySelectorAll(".s").forEach((e) => dett.appendChild(e));
+      r.setAttribute("data-cmpt", "1"); r.appendChild(dett);
+    });
+    card.querySelectorAll(":scope > .cap").forEach((e) => { const d = document.createElement("div"); d.className = "s"; d.textContent = "Tocca una riga: puntata consigliata e perché."; e.replaceWith(d); });
+    return card.outerHTML;
+  };
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("button,a")) return;
+    const r = e.target.closest(".cons .cns[data-cmpt]"); if (!r) return;
+    const d = r.querySelector(".cmpd"); if (d) d.hidden = !d.hidden;
+  });
+})();
