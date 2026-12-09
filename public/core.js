@@ -25,7 +25,15 @@ let giorno = ls.get("giorno", 0);
 if (typeof giorno !== "number" && !/^\d{8}$/.test(String(giorno))) giorno = 0;
 const IMP0 = { soglia: 0.70, mercati: { Punti: true, Rimbalzi: true, Assist: true, Totale: true, Squadra: true, Vincente: true }, puntata: 5, bankroll: 100, kelly: 0.25, nGioc: 3 };
 const impo = () => { const i = ls.get("imp", {}); return { ...IMP0, ...i, mercati: { ...IMP0.mercati, ...(i.mercati || {}) } }; };
-function applicaImp(D) { const i = impo(); if (!D || !D.picks) return D; const sG = i.soglia <= 0.70 ? 0.60 : i.soglia, ok = D.picks.filter((x) => x.prob >= (x.pid ? sG : i.soglia) && i.mercati[x.tipo] !== false), n = {}, N = i.nGioc || 3;
+// correzione delle percentuali con i risultati reali per fascia (calcolata in idee.js, chiave calGlob): sposta di poco, in modo continuo
+function corregiProb(p) {
+  let g = null; try { g = JSON.parse(localStorage.getItem("calGlob") || "null"); } catch {}
+  if (!g || !g.c || !g.c.length) return p;
+  const c = g.c; let d = c[0][1];
+  if (p >= c[c.length - 1][0]) d = c[c.length - 1][1]; else if (p > c[0][0]) for (let k = 1; k < c.length; k++) if (p <= c[k][0]) { const t = (p - c[k - 1][0]) / (c[k][0] - c[k - 1][0] || 1); d = c[k - 1][1] + t * (c[k][1] - c[k - 1][1]); break; }
+  return Math.max(0.05, Math.min(0.97, p + d));
+}
+function applicaImp(D) { const i = impo(); if (!D || !D.picks) return D; D = { ...D, picks: D.picks.map((x) => (x.cal ? x : { ...x, prob0: x.prob, prob: corregiProb(x.prob), cal: 1 })) }; const sG = i.soglia <= 0.70 ? 0.60 : i.soglia, ok = D.picks.filter((x) => x.prob >= (x.pid ? sG : i.soglia) && i.mercati[x.tipo] !== false), n = {}, N = i.nGioc || 3;
   // al massimo N giocatori per squadra e per categoria (i più probabili), così si vedono più puntate sui giocatori
   const ord = ok.slice().sort((a, b) => b.prob - a.prob), tieni = new Set();
   for (const x of ord) { if (!x.pid) { tieni.add(x); continue; } const k = x.g + "|" + x.squadra + "|" + x.tipo; if ((n[k] = (n[k] || 0) + 1) <= N) tieni.add(x); }

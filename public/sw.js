@@ -1,4 +1,4 @@
-const V = "nba-v169";
+const V = "nba-v170";
 const SHELL = ["/", "/style.css", "/core.js", "/mia.js", "/partite.js", "/conto.js", "/statistiche.js", "/strumenti.js", "/giocatore.js", "/live.js", "/esplora.js", "/idee.js", "/app.js", "/manifest.webmanifest", "/icon-192.png", "/apple-touch-icon.png"];
 const IMG = "nba-img"; // loghi, foto, font e icone: restano tra una versione e l'altra
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())); });

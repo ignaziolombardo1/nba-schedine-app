@@ -872,12 +872,13 @@ async function vistaAuto() {
   APP.innerHTML = back + `<h2>Schedina automatica</h2>` + skel();
   let D; try { D = await dati(false); window.__D = D; } catch (e) { APP.innerHTML = back + errBox(e); return; }
   let cal = { usa: false, n: 0 }; try { cal = calibraStorico((await api("/api/storico", 120000)).righe); } catch {}
+  if (localStorage.getItem("calGlob")) cal = { ...cal, usa: false, glob: true }; // le percentuali sono già corrette ovunque: niente doppia correzione
   const pre = new Set(D.partite.filter((p) => p.stato === "pre").map((p) => p.id)), picks = (D.picks || []).filter((x) => pre.has(x.g));
   const S = ls.get("autoSet", { q: 3, n: 3, sis: 0 });
   const disegna = () => {
     const r = proponiAuto(picks, S.q, S.n, { cal, sistema: !!S.sis && S.n >= 3 });
     const sis = !!S.sis && S.n >= 3, x1 = (v) => String(v.toFixed(2)).replace(".", ",");
-    const nota = cal.usa ? `Le percentuali sono corrette con i tuoi ${cal.n} risultati reali: dove il modello ha centrato meno del previsto, le giocate valgono un po' meno.` : `Per correggere le percentuali servono almeno 20 giocate chiuse nello storico (ora ${cal.n}): per ora uso quelle del modello.`;
+    const nota = cal.glob ? `Le percentuali sono già corrette con i tuoi risultati reali, come in tutta l'app.` : cal.usa ? `Le percentuali sono corrette con i tuoi ${cal.n} risultati reali: dove il modello ha centrato meno del previsto, le giocate valgono un po' meno.` : `Per correggere le percentuali servono almeno 20 giocate chiuse nello storico (ora ${cal.n}): per ora uso quelle del modello.`;
     APP.innerHTML = back + `<h2>Schedina automatica</h2><div class="card"><div class="cap" style="margin:0 0 8px">Scegli quanto vuoi che paghi: l'app cerca la combinazione di giocate di partite diverse con la probabilità più alta che arrivi a quella quota (stimata con il margine tipico dei bookmaker).</div>
     <div class="s">Quota che vuoi raggiungere</div><div class="tabs">${[2, 3, 5, 8, 12].map((v) => `<button class="chipbtn${S.q === v ? " on" : ""}" data-q="${v}">${v}</button>`).join("")}</div>
     <div class="s" style="margin-top:6px">Giocate al massimo</div><div class="tabs">${[2, 3, 4, 5].map((v) => `<button class="chipbtn${S.n === v ? " on" : ""}" data-n="${v}">${v}</button>`).join("")}</div>
@@ -1361,7 +1362,7 @@ function vistaVerifica() {
     h += lista("Per fascia di probabilità", perFascia, "Barra verde = centra più del previsto, rossa = meno. In una fascia ben tarata la barra è quasi vuota.");
     h += lista("Per tipo di giocata", perTipo) + lista("Over contro Under", perOver) + lista("Per squadra", perSq) + lista("Per giocatore", perGio, "Solo giocatori con almeno 4 giocate chiuse. La taratura per giocatore corregge già queste differenze nelle prossime proposte.") + lista("Nel tempo", sett.sort((a, b) => parseInt(a.k.split(" ")[1]) - parseInt(b.k.split(" ")[1])));
     h += `<div class="cap">Il campione cresce con lo Storico: con poche giocate le differenze piccole sono rumore, non un difetto del modello.</div>`;
-    APP.innerHTML = h;
+    APP.innerHTML = h + `<div id="pq14"></div>`; percheSbagliamo();
   }).catch((e) => { APP.innerHTML = topBar() + errBox(e); });
 }
 window.RIDEE.push([/^\/verifica/, vistaVerifica]);
@@ -1718,3 +1719,49 @@ const cmpOn = () => ls.get("aspetto", {}).grafica === "compatta";
     const d = r.querySelector(".cmpd"); if (d) d.hidden = !d.hidden;
   });
 })();
+
+
+// ---- v170 (1) correzione delle percentuali per fascia con i risultati reali, su tutta l'app; (2) «Perché sbagliamo»
+const FASCE_G = [0, 0.6, 0.7, 0.8, 1.01];
+function calcolaCalGlob(righe) {
+  const R = (righe || []).filter((r) => (r.esito === 0 || r.esito === 1) && r.prob > 0 && r.prob < 1);
+  if (R.length < 100) return null;
+  const c = [];
+  for (let i = 0; i < FASCE_G.length - 1; i++) {
+    const g = R.filter((r) => r.prob >= FASCE_G[i] && r.prob < FASCE_G[i + 1]); if (!g.length) continue;
+    const n = g.length, h = g.reduce((a, r) => a + r.esito, 0), e = g.reduce((a, r) => a + r.prob, 0);
+    c.push([e / n, n >= 50 ? Math.max(-0.04, Math.min(0.04, (h - e) / (n + 20))) : 0]); // poche giocate: nessuna correzione
+  }
+  return c.length ? { t: Date.now(), n: R.length, c } : null;
+}
+async function aggiornaCalGlob() {
+  try {
+    const o = JSON.parse(localStorage.getItem("calGlob") || "null"); if (o && Date.now() - o.t < 6 * 3600e3) return;
+    const g = calcolaCalGlob((await api("/api/storico", 0)).righe); if (g) localStorage.setItem("calGlob", JSON.stringify(g));
+  } catch {}
+}
+setTimeout(aggiornaCalGlob, 6000);
+
+async function percheSbagliamo() {
+  const el = document.getElementById("pq14"); if (!el) return;
+  let R = null;
+  for (let giro = 0; giro < 40; giro++) {
+    try { R = await api("/api/perche", 0); } catch (e) { el.innerHTML = `<h2>Perché sbagliamo</h2><div class="cap">Non riesco a leggere i minuti giocati: ${esc(e.message || e)}</div>`; return; }
+    if (!document.getElementById("pq14")) return;
+    if (!R.attivo || R.fatte >= R.totale) break;
+    el.innerHTML = `<h2>Perché sbagliamo</h2><div class="card"><div class="s">Analizzo i minuti giocati: ${R.fatte} giocate su ${R.totale}…</div></div>`;
+  }
+  const D = (R && R.dati) || []; if (D.length < 30) { el.innerHTML = `<h2>Perché sbagliamo</h2><div class="vuoto">Servono almeno 30 giocate sui giocatori con i minuti letti (ora ${D.length}).</div>`; return; }
+  const pr = (a) => a.reduce((t, r) => t + r[0], 0) / a.length, ce = (a) => a.reduce((t, r) => t + r[1], 0) / a.length;
+  const riga = (t, a) => { if (a.length < 5) return ""; const p = pr(a), c = ce(a), d = c - p; return `<div class="riga" style="padding:8px 0;border-top:1px solid var(--line)"><div><b>${t}</b><div class="s">${a.length} giocate · previsto ${Math.round(p * 100)}% · centrato ${Math.round(c * 100)}%</div></div><b style="color:${d < -0.05 ? RD : d > 0.05 ? GR : MU}">${d > 0 ? "+" : ""}${Math.round(d * 100)}%</b></div>`; };
+  const per = (f, voci) => voci.map(([t, fn]) => riga(t, D.filter((r) => fn(r)))).join("");
+  const sc = per(0, [["Partita equilibrata (scarto sotto 8)", (r) => r[3] < 8], ["Partita normale (8-17)", (r) => r[3] >= 8 && r[3] < 18], ["Partita decisa (18 o più)", (r) => r[3] >= 18]]);
+  const mn = per(0, [["Meno di 24 minuti", (r) => r[2] < 24], ["24-31 minuti", (r) => r[2] >= 24 && r[2] < 32], ["32 minuti o più", (r) => r[2] >= 32]]);
+  const per2 = D.filter((r) => r[1] === 0), tot = per2.length || 1;
+  const c1 = per2.filter((r) => r[3] >= 18 && r[2] < 32).length, c2 = per2.filter((r) => !(r[3] >= 18 && r[2] < 32) && r[2] < 24).length, c3 = tot - c1 - c2;
+  const pc = (n) => Math.round((n / tot) * 100) + "%";
+  const frase = c3 / tot >= 0.6 ? "La maggior parte degli errori è normale varianza: il giocatore ha giocato i suoi minuti e non ha fatto abbastanza. Qui il modello è vicino al limite di quello che si può prevedere." : c1 + c2 >= tot * 0.4 ? "Quasi metà delle giocate perse dipende da minuti ridotti o partite decise: è qui che il modello può migliorare." : "Gli errori sono divisi tra minuti ridotti e normale varianza.";
+  el.innerHTML = `<h2>Perché sbagliamo</h2><div class="card"><div class="s">Su ${per2.length} giocate perse sui giocatori (chi non è sceso in campo non conta come perso):</div>
+  <div class="riga" style="padding:6px 0"><span>Partita decisa, minuti ridotti</span><b>${c1} · ${pc(c1)}</b></div><div class="riga" style="padding:6px 0"><span>Pochi minuti (sotto 24)</span><b>${c2} · ${pc(c2)}</b></div><div class="riga" style="padding:6px 0"><span>Minuti normali: varianza</span><b>${c3} · ${pc(c3)}</b></div><div style="margin-top:8px">${esc(frase)}</div></div>
+  <div class="sub">Come finisce la partita</div><div class="card" style="padding:4px 12px">${sc}</div><div class="sub">Minuti giocati</div><div class="card" style="padding:4px 12px">${mn}</div><div class="cap">Su ${D.length} giocate di Punti, Rimbalzi e Assist. Le percentuali mostrate nell'app sono già corrette con i tuoi risultati per fascia.</div>`;
+}

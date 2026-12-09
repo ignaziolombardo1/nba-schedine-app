@@ -761,6 +761,29 @@ async function apiStorico(env) {
 }
 
 
+// «Perché sbagliamo»: per ogni giocata chiusa su un giocatore salva minuti giocati e scarto finale (riga _perche), a lotti, finché non sono tutte analizzate
+async function apiPerche(env) {
+  if (!dbOk(env)) return { attivo: false };
+  const an = (await rigaForma(env, "_perche")) || { an: {} }, A = an.an || {};
+  const tutte = await db(env, "GET", { params: { select: "chiave,event_id,tipo,prob,esito", limit: "3000" } });
+  const R = tutte.filter((r) => ["Punti", "Rimbalzi", "Assist"].includes(r.tipo) && (r.esito === 0 || r.esito === 1) && r.prob > 0 && r.prob < 1);
+  const mancano = R.filter((r) => !(r.chiave in A)), perGara = new Map();
+  for (const r of mancano) { const k = String(r.event_id); if (!perGara.has(k)) perGara.set(k, []); perGara.get(k).push(r); }
+  let n = 0;
+  for (const [g, righe] of perGara) {
+    if (n >= 12) break; n++;
+    let p = null; try { p = await caricaEsitoPartita(g, 86400); } catch {}
+    for (const r of righe) {
+      const pid = String(r.chiave).split("|")[2], b = p && p.finita && p.box ? p.box[pid] : null;
+      A[r.chiave] = b && b.min != null && p.ptCasa != null ? [Math.round(b.min), Math.abs(p.ptCasa - p.ptTr)] : null;
+    }
+  }
+  if (n) { try { await salvaRigaForma(env, "_perche", { an: A }); } catch {} }
+  const dati = R.filter((r) => A[r.chiave]).map((r) => [Math.round(r.prob * 1000) / 1000, r.esito, A[r.chiave][0], A[r.chiave][1], r.tipo]);
+  return { attivo: true, totale: R.length, fatte: R.filter((r) => r.chiave in A).length, dati };
+}
+
+
 const MEM_LIVE = new Map(); let MEM_DATI = null;
 async function apiLive(env) {
   const [g, gPrima] = await Promise.all([caricaGiorno(0, null, 5), caricaGiorno(-1, null, 5).catch(() => ({ partite: [] }))]);
@@ -823,6 +846,7 @@ export default {
       }
       if (p === "/api/esiti") return J(await apiEsiti(off, data), 120);
       if (p === "/api/storico") return J(await apiStorico(env));
+      if (p === "/api/perche") return J(await apiPerche(env));
       if (p === "/api/arbitri") { try { return J(await caricaArbitri(), 600); } catch (e) { return J({ data: null, partite: [], errore: String(e.message || e) }, 60); } }
       if (p === "/api/titolari-ultimi") { // titolari dell'ultima partita finita di una squadra (per il quintetto stimato)
         const s = (url.searchParams.get("s") || "").toUpperCase(); if (!/^[A-Z]{2,4}$/.test(s)) return ERR("squadra non valida", 400);
