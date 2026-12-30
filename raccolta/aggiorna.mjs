@@ -3,7 +3,7 @@
 // Uso: node raccolta/aggiorna.mjs <cartella di uscita> [EL|LBA]
 import fs from "node:fs";
 import path from "node:path";
-import { costruisciFile, leggiPartitaLBA, leggiBoxEL, leggiGaraEL } from "./leggi.mjs";
+import { costruisciFile, idGara, siglaLega, leggiPartitaLBA, leggiBoxEL, leggiGaraEL } from "./leggi.mjs";
 
 const USCITA = process.argv[2] || "dati-uscita", SOLO = process.argv[3] || null;
 const UA = "Mozilla/5.0 (compatible; nba-schedine-app; uso personale)";
@@ -26,6 +26,13 @@ const leggi = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(USCI
 const scrivi = (f, o) => { fs.mkdirSync(USCITA, { recursive: true }); fs.writeFileSync(path.join(USCITA, f), JSON.stringify(o)); };
 const oggi = new Date(), ANNO = oggi.getUTCMonth() >= 7 ? oggi.getUTCFullYear() : oggi.getUTCFullYear() - 1;
 
+// risultati della stagione passata, per i testa a testa: si leggono una volta sola e restano in <lega>-storia.json
+const righeStoria = (lega, anno, gare) => gare.filter((g) => g.fin && g.pc > 0).map((g) => [idGara(lega, lega === "EL" ? anno * 1000 + +g.cod : g.id), siglaLega(lega, g.c), siglaLega(lega, g.t), g.iso, 1, g.pc, g.pt, [], [], g.g]);
+async function storia(lega, leggiAnno) {
+  const f = lega.toLowerCase() + "-storia.json", v = leggi(f, {}); if (v.anno === ANNO - 1 && v.partite && v.partite.length) return v.partite;
+  try { const partite = righeStoria(lega, ANNO - 1, await leggiAnno(ANNO - 1)); if (partite.length) scrivi(f, { anno: ANNO - 1, partite }); console.log(`${lega}: ${partite.length} partite della stagione passata`); return partite; } catch (e) { console.log(`storia ${lega}: ${e.message}`); return []; }
+}
+
 // ---- Eurolega: una richiesta per il calendario, una per ogni tabellino nuovo
 async function eurolega() {
   const API = `https://api-live.euroleague.net/v2/competitions/E/seasons/E${ANNO}`, P = 600;
@@ -43,7 +50,8 @@ async function eurolega() {
       S.fotoT = Date.now();
     } catch (e) { console.log("foto:", e.message); }
   }
-  scrivi("el-box.json", S); scrivi("el.json", costruisciFile("EL", ANNO, gare, S.box, S.foto));
+  scrivi("el-box.json", S); const passate = await storia("EL", async (a) => ((await get(`https://api-live.euroleague.net/v2/competitions/E/seasons/E${a}/games?limit=500`, P)).data || []).map(leggiGaraEL).filter(Boolean));
+  scrivi("el.json", { ...costruisciFile("EL", ANNO, gare, S.box, S.foto), storia: passate });
   console.log(`Eurolega: ${gare.length} partite, ${nuove} tabellini nuovi, ${errori} errori, ${Object.keys(S.foto).length} foto`);
 }
 
@@ -66,7 +74,12 @@ async function serieA() {
     }
   }
   const gare = Object.values(S.gare); if (!gare.length) throw new Error("calendario Serie A vuoto");
-  scrivi("lba-box.json", S); scrivi("lba.json", costruisciFile("LBA", ANNO, gare, S.box, S.foto));
+  scrivi("lba-box.json", S); const passate = await storia("LBA", async (a) => {
+    const c = ((await get(`${API}get-championships?s=${a}&cs_id=1&items=1000`, P)).competitions || []).filter((x) => +x.year === a && ["RS", "PO"].includes(x.ctype_code) && +(x.championship_series_id ?? 1) === 1), out = new Map();
+    for (const x of c) for (let d = 1; d <= (x.ctype_code === "RS" ? 34 : 12); d++) { const m = (await get(`${API}get-championships-calendar-by-id?id=${x.id}&d=${d}`, P)).matches || []; if (!m.length) break; for (const y of m) { const g = leggiPartitaLBA({ match: y }); if (g) out.set(g.g.id, g.g); } }
+    return [...out.values()];
+  });
+  scrivi("lba.json", { ...costruisciFile("LBA", ANNO, gare, S.box, S.foto), storia: passate });
   console.log(`Serie A: ${gare.length} partite, ${nuove} tabellini nuovi, ${errori} errori, ${Object.keys(S.foto).length} foto`);
 }
 

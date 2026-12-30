@@ -3,6 +3,7 @@
 // Partite e giocatori hanno numeri che iniziano per 91 (Eurolega) o 92 (Serie A): partita 9 cifre, giocatore 8 cifre.
 export const PRE = { EL: "91", LBA: "92" };
 export const idGara = (l, n) => PRE[l] + String(n).padStart(7, "0");
+export const siglaLega = (l, x) => (l === "EL" ? "E" : "L") + x;
 export const idGioc = (l, n) => PRE[l] + String(+n).padStart(6, "0");
 export const legaDaId = (id) => { const s = String(id || ""); return s.length === 9 || s.length === 8 ? (s.startsWith("91") ? "EL" : s.startsWith("92") ? "LBA" : null) : null; };
 export const legaDaSigla = (s) => (/^E[A-Z]{3}$/.test(s) ? "EL" : /^L[A-Z]{3}$/.test(s) ? "LBA" : null);
