@@ -123,8 +123,8 @@ async function aggiornaSquadre(env) {
 }
 
 // ---- Taratura automatica: confronta le percentuali previste con i risultati reali dello Storico (almeno 25 esiti per categoria)
-// la taratura usa solo le giocate fatte col modello attuale (dal 14/11/2026, quando sono state allargate le dispersioni e aggiunte le ultime partite)
-const MODELLO_DAL = "2026-11-14T12:00:00Z";
+// la taratura usa solo le giocate fatte col modello attuale (dal 30/12/2026, quando le linee dei giocatori sono salite a livello dei bookmaker)
+const MODELLO_DAL = "2026-12-30T18:00:00Z";
 function calcolaCalib(righe) {
   const per = {};
   for (const r of righe) { if (r.esito !== 0 && r.esito !== 1) continue; if (r.creato && String(r.creato) < MODELLO_DAL) continue; const c = (per[r.tipo] ||= { n: 0, hit: 0, pred: 0 }); c.n++; c.hit += r.esito; c.pred += r.prob; }
@@ -374,7 +374,7 @@ async function inviaRiepilogo(env, off) {
   { // una doppia consigliata per partita: due giocate probabili, di giocatori diversi e al massimo una di partita (come nell'app)
     const gioco = ["Vincente", "Totale", "Squadra"], righe = [];
     for (const p of pre.slice(0, 8)) {
-      const c = D.picks.filter((x) => x.g === p.id && x.prob >= 0.6 && !x.dubbio); let best = null;
+      const c = D.picks.filter((x) => x.g === p.id && x.prob >= (x.pid ? 0.53 : 0.6) && !x.dubbio); let best = null;
       for (let a = 0; a < c.length; a++) for (let b = a + 1; b < c.length; b++) {
         const A = c[a], B = c[b]; if (A.pid && A.pid === B.pid) continue; if (gioco.includes(A.tipo) && gioco.includes(B.tipo)) continue;
         const s = A.prob + B.prob + (A.tipo !== B.tipo ? 0.02 : 0); if (!best || s > best[0]) best = [s, A, B];
@@ -786,6 +786,14 @@ async function apiPerche(env) {
 }
 
 
+// v172: la giornata resta in memoria. Sotto i 40 secondi si riusa; fino a 4 minuti, se nessuna partita è in corso o sta per iniziare, si risponde subito e si ricalcola dietro
+const MEM_G = new Map();
+async function giornoVeloce(k, ctx, calcola) {
+  const m = MEM_G.get(k), eta = m ? Date.now() - m.t : Infinity;
+  const rifai = async () => { const d = await calcola(), n = { t: Date.now(), testo: JSON.stringify(d, arr), viva: d.partite.some((x) => x.stato === "in" || (x.stato === "pre" && Date.parse(x.iso) - Date.now() < 20 * 60000)) }; MEM_G.delete(k); MEM_G.set(k, n); if (MEM_G.size > 8) MEM_G.delete(MEM_G.keys().next().value); return n; };
+  let n = m; if (eta > 40e3) { if (m && !m.viva && eta < 4 * 60e3) { if (!m.dietro) { m.dietro = 1; ctx.waitUntil(rifai().catch(() => { m.dietro = 0; })); } } else n = await rifai(); }
+  return new Response(n.testo, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=20", "access-control-allow-origin": "*" } });
+}
 const MEM_LIVE = new Map(); let MEM_DATI = null;
 async function apiLive(env) {
   const [g, gPrima] = await Promise.all([caricaGiorno(0, null, 5), caricaGiorno(-1, null, 5).catch(() => ({ partite: [] }))]);
@@ -839,8 +847,7 @@ export default {
       if (p === "/api/live") { const d = await apiLive(env); for (const q of d.prossime) { d.squadre[q.casa] = info(q.casa); d.squadre[q.trasf] = info(q.trasf); } return J(d, 3); }
       const dp = url.searchParams.get("d"), data = dp && /^\d{8}$/.test(dp) ? dp : null;
       if (p === "/api/diag") return J(await apiDiag(env));
-      if (p === "/api/giorno" && lega) return J(await apiGiornoLega(lega, data || romaYMD(Date.now() + off * 86400000), off), 45);
-      if (p === "/api/giorno") return J(await apiGiorno(env, ctx, off, data), 45);
+      if (p === "/api/giorno") return await giornoVeloce(`${lega || "NBA"}|${data || off}`, ctx, () => (lega ? apiGiornoLega(lega, data || romaYMD(Date.now() + off * 86400000), off) : apiGiorno(env, ctx, off, data)));
       if (p === "/api/cronaca") { const id = url.searchParams.get("id") || ""; if (!/^\d+$/.test(id)) return ERR("partita non valida", 400); if (legaDaId(id)) return J({ azioni: [] }, 60); return J({ azioni: await caricaCronaca(id, 5) }, 4); }
       if (p === "/api/tabellino") {
         const id = url.searchParams.get("id") || ""; if (!/^\d+$/.test(id)) return ERR("partita non valida", 400);

@@ -47,7 +47,7 @@ function corregiProb(p) {
   if (p >= c[c.length - 1][0]) d = c[c.length - 1][1]; else if (p > c[0][0]) for (let k = 1; k < c.length; k++) if (p <= c[k][0]) { const t = (p - c[k - 1][0]) / (c[k][0] - c[k - 1][0] || 1); d = c[k - 1][1] + t * (c[k][1] - c[k - 1][1]); break; }
   return Math.max(0.05, Math.min(0.97, p + d));
 }
-function applicaImp(D) { const i = impo(); if (!D || !D.picks) return D; D = { ...D, picks: D.picks.map((x) => (x.cal ? x : { ...x, prob0: x.prob, prob: corregiProb(x.prob), cal: 1 })) }; const sG = i.soglia <= 0.70 ? 0.60 : i.soglia, ok = D.picks.filter((x) => x.prob >= (x.pid ? sG : i.soglia) && i.mercati[x.tipo] !== false), n = {}, N = i.nGioc || 3;
+function applicaImp(D) { const i = impo(); if (!D || !D.picks) return D; D = { ...D, picks: D.picks.map((x) => (x.cal ? x : { ...x, prob0: x.prob, prob: corregiProb(x.prob), cal: 1 })) }; const sG = i.soglia <= 0.70 ? 0.51 : i.soglia - 0.12, ok = D.picks.filter((x) => x.prob >= (x.pid ? sG : i.soglia) && i.mercati[x.tipo] !== false), n = {}, N = i.nGioc || 3;
   // al massimo N giocatori per squadra e per categoria (i più probabili), così si vedono più puntate sui giocatori
   const ord = ok.slice().sort((a, b) => b.prob - a.prob), tieni = new Set();
   for (const x of ord) { if (!x.pid) { tieni.add(x); continue; } const k = x.g + "|" + x.squadra + "|" + x.tipo; if ((n[k] = (n[k] || 0) + 1) <= N) tieni.add(x); }
@@ -71,11 +71,28 @@ async function api(path, ttl = 0) {
 const qs = () => "d=" + (typeof giorno === "number" ? etGiorno(giorno).ymd : giorno) + legaQ("&");
 // se i dati nuovi non arrivano si mostrano gli ultimi salvati (con l'avviso) e si riprova da soli
 const dati = async (force) => { const D = await datiBase(force); tieniImg(D); window.__D = D; return D; };
+const firmaD = (d) => d.partite.map((p) => p.id + p.stato + p.ptCasa + "-" + p.ptTr).join() + d.picks.map((x) => x.id + x.testo + Math.round(x.prob * 100)).join();
+const inArrivo = {};
+function aggiornaDietro(k, vecchi) {
+  if (inArrivo[k]) return; inArrivo[k] = 1; const qui = location.hash;
+  api(k, 0).then((d) => {
+    if (location.hash !== qui || k !== "/api/giorno?" + qs() || firmaD(d) === firmaD(vecchi)) return; // niente di nuovo, o hai già cambiato pagina
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).nodeName) || APP.querySelector("details.pk16[open],details.nvr[open]") || /^#\/(live|mia|conto|registro)/.test(qui)) return; // non si ridisegna sotto le dita
+    route("dolce");
+  }).catch(() => {}).finally(() => { delete inArrivo[k]; });
+}
+// quando l'app è ferma si preparano gli altri due campionati: il cambio diventa immediato
+function preparaLeghe() {
+  if (navigator.connection && navigator.connection.saveData) return; const d = qs().split("&")[0];
+  for (const [l] of LEGHE) { if (l === lega) continue; const k = `/api/giorno?${d}${l === "NBA" ? "" : "&lega=" + l}`; if (!cache[k] || Date.now() - cache[k].t > 20 * 60e3) api(k, 0).catch(() => {}); }
+}
+setTimeout(preparaLeghe, 6000);
 const datiBase = async (force) => {
   if (force) delete cache["/api/giorno?" + qs()];
-  if (!force) { // apertura veloce: ultimi dati salvati (se recenti e senza partite in corso), poi aggiornamento in sottofondo
-    const k = "/api/giorno?" + qs(); let o = null; try { o = JSON.parse(localStorage.getItem("D|" + k) || "null"); } catch {}
-    if (o && o.d && o.d.partite && Date.now() - o.t < 3 * 60e3 && !o.d.partite.some((p) => p.stato === "in")) { if (Date.now() - o.t > 45e3) api(k, 0).catch(() => {}); return applicaImp(o.d); }
+  if (!force) { // v172: la pagina si apre subito con gli ultimi dati (fino a 30 minuti) e si aggiorna da sola appena arrivano quelli nuovi
+    const k = "/api/giorno?" + qs(); let o = cache[k]; if (!o) try { o = JSON.parse(localStorage.getItem("D|" + k) || "null"); if (o && o.d && o.d.partite) cache[k] = o; } catch {}
+    const eta = o && o.d && o.d.partite ? Date.now() - o.t : Infinity;
+    if (eta < 30 * 60e3) { if (eta > 30e3) aggiornaDietro(k, o.d); return applicaImp(o.d); }
   }
   try { return applicaImp(await api("/api/giorno?" + qs(), 40000)); }
   catch (e) { const k = "/api/giorno?" + qs(), o = (() => { try { return JSON.parse(localStorage.getItem("D|" + k) || "null"); } catch { return null; } })(); if (o && o.d && Date.now() - o.t < 36 * 3600e3) return applicaImp({ ...o.d, erroreAgg: String(e.message || e), salvatoAlle: o.t }); throw e; }

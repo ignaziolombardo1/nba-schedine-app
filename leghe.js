@@ -101,9 +101,17 @@ export async function apiGiornoLega(l, ymd, offset) {
 const riga = (l, sq, r) => ({ nome: r[14], sq, pid: idGioc(l, r[0]), min: r[1], pts: r[2], reb: r[3], ast: r[4], tit: !!r[5], tre: `${r[6]}-${r[7]}`, stl: r[8], blk: r[9], to: r[10], pf: r[11], pm: String(r[12] > 0 ? "+" + r[12] : r[12]), nr: r[13] || null, fg: `${r[15]}-${r[16]}` });
 const righe = (l, g, box) => (box ? [...box.c.map((r) => riga(l, g.casa, r)), ...box.t.map((r) => riga(l, g.trasf, r))] : []);
 const ordina = (v) => v.filter((b) => b.tit || b.min > 0).sort((a, b) => b.tit - a.tit || b.pts - a.pts);
+const MEM_BOX = {};
+async function vecchioBox(l, id) {
+  try {
+    if (!MEM_BOX[l] || Date.now() - MEM_BOX[l].t > 3600e3) { const r = await fetch(DATI + (l === "EL" ? "el-box.json" : "lba-box.json"), { headers: UA, cf: { cacheTtl: 3600, cacheEverything: true } }); if (!r.ok) return null; MEM_BOX[l] = { t: Date.now(), box: (await r.json()).box }; }
+    return MEM_BOX[l].box[String(l === "EL" ? +id.slice(2) % 1000 : +id.slice(2))] || null;
+  } catch { return null; }
+}
 async function garaCompleta(id) {
   const l = legaDaId(id), f = await caricaLega(l), r = f.perId.get(id); if (!r) throw new Error("partita non trovata");
   const g = await garaDa(l, r); let box = f.tab[id] || g.box || null;
+  if (!box && r[4]) box = await vecchioBox(l, id); // partite più vecchie: archivio della stagione
   if (!box && g.stato === "post") box = ((await diretta(l, id, 600000).catch(() => null)) || {}).box || null; // partite più vecchie di due settimane
   return { l, f, g, box };
 }

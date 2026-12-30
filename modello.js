@@ -7,6 +7,7 @@ export const STD = { Totale: 19, Spread: 13.5, Squadra: 12.5 };
 export const RISCHIO_DNP = 0.97; // riposo non annunciato, uscita presto per infortunio o panchina lunga
 export const K_EMP = 12; // peso delle ultime partite vere rispetto alla stima del modello (come se fossero 12 partite di prior)
 export const PROB_MIN = 0.70;
+export const PROB_MINGIOC = 0.53; // sotto questa probabilità la giocata sul giocatore non si propone
 export const PROB_GIOC = 0.60; // i giocatori partono da una linea più alta (probabilità 60%), vicina a quella dei bookmaker; le schedine usano ancora la linea prudente (PROB_MIN)
 export const MERCATI = {
   Punti: { k: "pts", unita: "pt", cv: 0.30, stdMin: 3.0, minimo: 14.5, scalini: [9.5, 12.5, 14.5, 17.5, 19.5, 22.5, 24.5, 27.5, 29.5, 32.5, 34.5, 39.5] },
@@ -16,14 +17,17 @@ export const MERCATI = {
 
 // ---- Parametri per campionato. NBA = i valori di sempre; Eurolega e Serie A tarate sui tabellini 2025-26 e 2026-27 (gare da 40 minuti, vedi CLAUDE.md v171)
 // sdG: variabilità reale di punti, rimbalzi e assist = a + b * stima; oltre: le stime alte vengono riportate verso il basso (i dati mostrano che erano troppo ottimiste)
-export const PAR_NBA = { id: "NBA", campo: HOME_ADV, pend: 1, b2b: B2B_PUNTI, minMin: MIN_MINUTI, std: STD, tempo: 12, sqDa: 84.5, totDa: 190.5, blow: 26, panca: [24, 28], fermo: true, minimo: null, live: { Punti: 9.5, Rimbalzi: 3.5, Assist: 2.5 } };
-const EUROPA = { b2b: 0.8, minMin: 15, tempo: 10, sqDa: 56.5, totDa: 126.5, blow: 22, panca: [18, 21], fermo: false, minimo: { Punti: 7.5, Rimbalzi: 3.5, Assist: 2.5 }, live: { Punti: 7.5, Rimbalzi: 2.5, Assist: 1.5 }, sdG: { Punti: [3.7, 0.19], Rimbalzi: [1.25, 0.24], Assist: [0.95, 0.29] }, oltre: { Punti: [11, 0.7], Rimbalzi: [5, 0.7], Assist: [4.5, 0.8] }, taglio: { Punti: 0.95, Rimbalzi: 0.92, Assist: 0.95 } };
+export const PAR_NBA = { id: "NBA", campo: HOME_ADV, pend: 1, b2b: B2B_PUNTI, minMin: MIN_MINUTI, std: STD, tempo: 12, sqDa: 84.5, totDa: 190.5, blow: 26, panca: [24, 28], fermo: true, taglio: { Punti: 0.94, Rimbalzi: 0.95, Assist: 0.90 }, minimo: null, live: { Punti: 9.5, Rimbalzi: 3.5, Assist: 2.5 } };
+const EUROPA = { b2b: 0.8, minMin: 15, tempo: 10, sqDa: 56.5, totDa: 126.5, blow: 22, panca: [18, 21], fermo: false, minimo: { Punti: 8.5, Rimbalzi: 3.5, Assist: 3.5 }, live: { Punti: 7.5, Rimbalzi: 2.5, Assist: 1.5 }, sdG: { Punti: [3.7, 0.19], Rimbalzi: [1.25, 0.24], Assist: [0.95, 0.29] }, oltre: { Punti: [11, 0.7], Rimbalzi: [5, 0.7], Assist: [4.5, 0.8] }, taglio: { Punti: 0.95, Rimbalzi: 0.92, Assist: 0.95 } };
 export const PAR_LEGHE = {
   EL: { ...EUROPA, id: "EL", campo: 3.4, pend: 1.25, std: { Totale: 18.8, Spread: 12.3, Squadra: 11.4 } },
   LBA: { ...EUROPA, id: "LBA", campo: 3.1, pend: 1.05, std: { Totale: 17.8, Spread: 11.2, Squadra: 10.6 } },
 };
 
-const SCALINI_EU = { Punti: [5.5, 7.5, 8.5, 10.5, 11.5, 13.5, 15.5, 16.5, 18.5], Rimbalzi: [1.5], Assist: [0.5] };
+const LINEE = { Punti: Array.from({ length: 41 }, (_, i) => 5.5 + i), Rimbalzi: Array.from({ length: 18 }, (_, i) => 1.5 + i), Assist: Array.from({ length: 16 }, (_, i) => 0.5 + i) };
+// v172: i bookmaker aprono la linea vicino alla media del giocatore. Non si propone mai una linea più bassa di così rispetto alla stima (o alla linea vera, se c\'è)
+const SOTTO = { Punti: (v) => Math.max(1.5, 0.12 * v), Rimbalzi: () => 1.6, Assist: () => 0.9 };
+const lineaMinima = (m, v, mk, P) => Math.max(P.minimo ? P.minimo[m] : MERCATI[m].minimo, (mk && mk.linea > 0 ? mk.linea : v) - (mk && mk.linea > 0 ? (m === "Punti" ? 2 : 1) : SOTTO[m](v)));
 function erf(x) {
   const s = x < 0 ? -1 : 1; x = Math.abs(x);
   const t = 1 / (1 + 0.3275911 * x);
@@ -110,14 +114,16 @@ export function proiettaGiocatori(sig, avv, teams, players, infortuni = {}, form
         ult: ok ? { pts: [...f.pts].reverse(), reb: [...f.reb].reverse(), ast: [...f.ast].reverse() } : null };
       const rdBase = rd;
       for (const [m, c] of Object.entries(MERCATI)) {
-        const rd = P.taglio ? rdBase * P.taglio[m] : rdBase;
         const q = props && props[`${normNome(p.nome)}|${c.k}`];
+        const rd = P.taglio && !(q && q.linea != null) ? rdBase * P.taglio[m] : rdBase; // correzione misurata sui tabellini; con la linea vera del bookmaker non serve
         const cb = q ? combina(val[m], stdGiocatore(val[m], minAtt, m, P), q) : null;
         const v = r1(cb && cb.mk ? cb.mu : val[m]);
         const sd = stdGiocatore(v, minAtt, m, P);
         const arrE = f && f[c.k], kE = cb && cb.mk ? 2 * K_EMP : K_EMP;
-        const lad = (P.minimo ? c.scalini.concat(SCALINI_EU[m]).sort((a, b) => a - b) : c.scalini).map((t) => { const e = mescolaEmp(probOver(v, t, sd), arrE, t, kE); return { t, p: e.p, h: e.h, n: e.n }; }).filter((x) => x.p >= 0.2 && x.p <= 0.97);
-        const buone = lad.filter((x) => x.p * pg * rd >= PROB_GIOC), buone70 = lad.filter((x) => x.p * pg * rd >= PROB_MIN);
+        const lad = LINEE[m].map((t) => { const e = mescolaEmp(probOver(v, t, sd), arrE, t, kE); return { t, p: e.p, h: e.h, n: e.n }; }).filter((x) => x.p >= 0.2 && x.p <= 0.97);
+        const minL = lineaMinima(m, v, cb && cb.mk, P), alte = lad.filter((x) => x.t >= minL), buone70 = alte.filter((x) => x.p * pg * rd >= PROB_MIN);
+        let buone = alte.filter((x) => x.p * pg * rd >= PROB_GIOC);
+        if (!buone.length && alte.length && alte[0].p * pg * rd >= PROB_MINGIOC) buone = [alte[0]]; // la più bassa tra le linee realistiche
         o[c.k] = { v, vModello: r1(val[m]), mk: cb && cb.mk ? { ...cb.mk, pFin: probOver(v, cb.mk.linea, sd) } : null, sd: r1(sd * 100) / 100, media: r1(m === "Punti" ? p.pts : m === "Rimbalzi" ? p.reb : p.ast), lad: lad.map((x) => [x.t, Math.round(x.p * 1000) / 1000]),
                    rec: buone.length ? Math.max(...buone.map((x) => x.t)) : null, pg, rd, rdN, rec70: buone70.length ? Math.max(...buone70.map((x) => x.t)) : null, pRec70: buone70.length ? buone70.reduce((a, x) => (x.t > a.t ? x : a)).p : null,
                    ...(() => { const b = buone.length ? buone.reduce((a, x) => (x.t > a.t ? x : a)) : null; return b ? { pRec: b.p, emp: b.h == null ? null : { h: b.h, n: b.n } } : { pRec: null, emp: null }; })() };
@@ -285,15 +291,15 @@ export function segnaliLive(gara, box, giocatori, P = PAR_NBA) {
 // Una sola giocata per partita (le giocate della stessa partita sono legate tra loro). Probabilità unita = prodotto delle singole.
 
 // schedine "a quota": 2, 5, 10 e una bomba da 20. La quota è quella "giusta" (1/probabilità): i bookmaker pagano un po' meno.
-// per le schedine i giocatori restano sulla linea prudente (probabilità ≥ 70%): le linee più alte sono solo per le giocate singole
+// v172: anche le schedine usano le linee realistiche dei giocatori (prima scendevano a linee che nessun bookmaker offre)
 function sicure(picks) {
-  return picks.filter((x) => !(x.pid && x.soloAlta)).map((x) => (x.sic ? { ...x, testo: x.sic.testo, prob: Math.min(0.97, x.sic.prob * (x.probGrezza ? x.prob / x.probGrezza : 1)) } : x)).sort((a, b) => b.prob - a.prob);
+  return [...picks].sort((a, b) => b.prob - a.prob);
 }
 export function proposteQuota(picks0, gare) {
   const picks = sicure(picks0);
   const pre = new Map(gare.filter((g) => g.stato === "pre").map((g) => [g.id, g]));
   const cand = picks.filter((x) => pre.has(x.g)).sort((a, b) => b.prob - a.prob);
-  const nomi = { 2: ["Quota 2", "Poche giocate sicure", "ok", 0.72], 5: ["Quota 5", "Una via di mezzo", "mid", 0.68], 10: ["Quota 10", "Rischio alto, paga bene", "alta", 0.62], 20: ["La bomba quota 20", "Difficile: giocala solo con poco", "alta", 0.58] };
+  const nomi = { 2: ["Quota 2", "Poche giocate sicure", "ok", 0.66], 5: ["Quota 5", "Una via di mezzo", "mid", 0.56], 10: ["Quota 10", "Rischio alto, paga bene", "alta", 0.54], 20: ["La bomba quota 20", "Difficile: giocala solo con poco", "alta", 0.53] };
   const out = [];
   const ammessa = (x, legs, usati, perGara) => {
     const chiave = x.pid || x.testo; if (usati.has(chiave)) return false;
@@ -345,14 +351,14 @@ export function proposte(picks0, gare) {
       stessaPartita: new Set(legs.map((x) => x.g)).size < legs.length };
   };
   const out = [
-    costruisciSchedina("sicura", "La sicura", "Poche giocate, le più solide del giorno", 3, 0.78, "ok"),
-    costruisciSchedina("equilibrata", "L'equilibrata", "Più giocate, ancora tutte sopra il 72%", 4, 0.72, "mid"),
-    costruisciSchedina("ambiziosa", "L'ambiziosa", "Tante giocate: paga di più, ma è molto più difficile", 6, 0.70, "alta"),
+    costruisciSchedina("sicura", "La sicura", "Poche giocate, le più solide del giorno", 3, 0.70, "ok"),
+    costruisciSchedina("equilibrata", "L'equilibrata", "Qualche giocata in più, tutte sopra il 65%", 4, 0.65, "mid"),
+    costruisciSchedina("ambiziosa", "L'ambiziosa", "Tante giocate: paga di più, ma è molto più difficile", 6, 0.58, "alta"),
   ].filter(Boolean);
   // giocatori: solo punti/rimbalzi/assist di giocatori in partite diverse
   const gioc = [...pre.values()].length ? (() => {
     const m = new Map();
-    for (const x of valide) { if (!["Punti", "Rimbalzi", "Assist"].includes(x.tipo) || x.prob < 0.72) continue; const cur = m.get(x.g); if (!cur || x.prob > cur.prob) m.set(x.g, x); }
+    for (const x of valide) { if (!["Punti", "Rimbalzi", "Assist"].includes(x.tipo) || x.prob < 0.55) continue; const cur = m.get(x.g); if (!cur || x.prob > cur.prob) m.set(x.g, x); }
     const legs = [...m.values()].sort((a, b) => b.prob - a.prob).slice(0, 4);
     if (legs.length < 2) return null;
     const p = legs.reduce((a, x) => a * x.prob, 1);

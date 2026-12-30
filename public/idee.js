@@ -899,8 +899,8 @@ window.RIDEE.push([/^\/auto/, vistaAuto]);
 // ---- 4. grafico delle ultime partite contro la linea
 function graficoUltime(vals, linea, col) {
   if (!vals || vals.length < 3 || !(linea > 0)) return "";
-  const w = 300, h = 64, mx = Math.max(...vals, linea) * 1.1, bw = w / vals.length, Y = (v) => (h - (v / mx) * (h - 4)).toFixed(1), su = vals.filter((v) => v > linea).length;
-  return `<div style="margin:6px 0 2px"><div class="s">Ultime ${vals.length} partite: sopra la linea ${linea} per <b style="color:${su / vals.length >= 0.7 ? GR : su / vals.length >= 0.5 ? AM : RD}">${su} volte su ${vals.length}</b></div><svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none">${vals.map((v, i) => `<rect x="${(i * bw + 2).toFixed(1)}" y="${Y(v)}" width="${(bw - 4).toFixed(1)}" height="${(h - Y(v)).toFixed(1)}" rx="2" fill="${v > linea ? GR : "#3a4156"}" opacity="${v > linea ? 0.9 : 1}"/>`).join("")}<line x1="0" x2="${w}" y1="${Y(linea)}" y2="${Y(linea)}" stroke="${OR}" stroke-width="1.5" stroke-dasharray="4 3"/></svg></div>`;
+  const su = vals.filter((v) => v > linea).length;
+  return `<div style="margin:6px 0 2px"><div class="s">Ultime ${vals.length} partite: sopra la linea ${String(linea).replace(".", ",")} per <b style="color:${su / vals.length >= 0.7 ? GR : su / vals.length >= 0.5 ? AM : RD}">${su} volte su ${vals.length}</b></div>${barre(vals, linea)}</div>`;
 }
 ;
 // NBA Schedine - idee9.js: combo di partita (squadra vince + giocatore over con linea più alta) con quota simile a quella dei bookmaker
@@ -1514,7 +1514,7 @@ function motiviLeg(x) {
   return r;
 }
 function scegliDoppia(L) {
-  const c = L.filter((x) => x.prob >= 0.6 && !x.dubbio).map((x) => ({ x, s: x.prob + formaLeg(x) * (formaLeg(x) > 0 ? 0.03 : 0.06) })), mie = [];
+  const c = L.filter((x) => x.prob >= (x.pid ? 0.53 : 0.6) && !x.dubbio).map((x) => ({ x, s: x.prob + formaLeg(x) * (formaLeg(x) > 0 ? 0.03 : 0.06) })), mie = [];
   for (let a = 0; a < c.length; a++) for (let b = a + 1; b < c.length; b++) {
     const A = c[a].x, B = c[b].x; if (A.pid && A.pid === B.pid) continue; if (GIOCO15.includes(A.tipo) && GIOCO15.includes(B.tipo)) continue;
     mie.push([c[a].s + c[b].s + (A.tipo !== B.tipo ? 0.02 : 0), A, B]);
@@ -1655,9 +1655,9 @@ function rigaCat16(D, x) {
 }
 
 // ---- v165: «Consigliato per questa partita» in cima allo studio. Giocatori sopra il 65% (non in dubbio, presenza sicura); se nessuno convince lo dice e propone squadra/totali/vincente.
-const SOGLIA_CONS = 0.65;
+const SOGLIA_CONS = 0.56; // v172: con linee da bookmaker un giocatore al 56% è già una buona giocata
 function puntataCons(prob) {
-  const u = prob >= 0.8 ? 3 : prob >= 0.72 ? 2 : 1, lim = +(ls.get("budget", {}).perdita || 0);
+  const u = prob >= 0.75 ? 3 : prob >= 0.64 ? 2 : 1, lim = +(ls.get("budget", {}).perdita || 0);
   if (!lim) return `fino a ${u} ${u === 1 ? "unità" : "unità"} <span class="s">(1 unità = 1% del tuo budget mensile)</span>`;
   const resto = lim - Math.max(0, -nettoMese());
   if (resto <= 0) return `<span style="color:${RD}">limite mensile raggiunto: meglio non puntare</span>`;

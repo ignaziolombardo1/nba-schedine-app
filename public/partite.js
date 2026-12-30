@@ -127,7 +127,7 @@ const firmaDati = (D) => (D.erroreAgg ? "E" : "") + D.partite.map((p) => p.id + 
 function disegnaPartite(D, conPoll, daCache) {
   firmaHome = firmaDati(D); ultimoD = D;
   const top = (id) => D.picks.find((x) => x.g === id);
-  let h = topBar(D) + (europa() ? "" : rigaEsplora()) + giorniChips();
+  let h = topBar(D) + avvisoGrafica() + (europa() ? "" : rigaEsplora()) + giorniChips();
   if (!D.partite.length) h += `<div class="vuoto">Nessuna partita trovata per questo giorno.${D.prossimo ? `<br><button class="btn" data-vai="${esc(D.prossimo)}" style="margin-top:10px">Vai alle prossime: ${esc(nomeGiorno(D.prossimo.replace(/(\d{4})(\d\d)(\d\d)/, "$1-$2-$3")))}</button>` : " Prova un altro giorno."}</div>`;
   h += avvisiDati(D, daCache);
   h += bannerErrore(D) + (typeof avvisoBackup === "function" ? avvisoBackup() : "") + (homeOn("budget") ? avvisoBudget() : "") + (homeOn("radar") ? bannerRadar(D) : "") + (homeOn("aperte") ? riepilogoAperte(D) : "") + (homeOn("giorno") ? giocataDelGiorno(D) : "");
