@@ -1,0 +1,43 @@
+name: Dati Eurolega e Serie A
+
+on:
+  schedule:
+    - cron: "12 6,11,15 * * *"
+    - cron: "12,42 17-23 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["raccolta/**", ".github/workflows/dati-europa.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dati-europa
+  cancel-in-progress: false
+
+jobs:
+  aggiorna:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Riprende i dati già raccolti
+        run: |
+          mkdir -p /tmp/dati
+          if git fetch --depth 1 origin dati; then git archive FETCH_HEAD | tar -x -C /tmp/dati; fi
+      - name: Scarica le novità
+        run: node raccolta/aggiorna.mjs /tmp/dati
+      - name: Pubblica nel ramo dati
+        run: |
+          cd /tmp/dati
+          rm -rf .git
+          git init -q -b dati
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Dati $(date -u +'%Y-%m-%d %H:%M UTC') [skip ci]"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" dati
