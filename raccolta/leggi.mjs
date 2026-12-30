@@ -40,11 +40,14 @@ export function leggiPartitaLBA(d) {
   return { g: { id: String(m.id), iso: new Date(m.match_datetime).toISOString(), c, t, nc: m.h_team_name, nt: m.v_team_name, lc: m.home_logo_key || null, lt: m.v_logo_key || null, fin: st === "2", live: st === "1", per: num(m.quarter), pc: num(m.home_final_score), pt: num(m.visitor_final_score), qc: q("hs"), qt: q("vs"), g: m.number ?? null }, box: st === "2" && pieno ? b : null, boxLive: pieno ? b : null, foto };
 }
 
+// partite recenti di un giocatore come righe compatte (il file resta leggero per il server)
+export const CAMPI_LOG = ["d", "a", "f", "r", "sc", "mn", "pt", "rb", "as", "tp", "tpa", "st", "bl", "tv", "fl", "fg", "fga"];
+export const apriLog = (l) => l.map((r) => { const o = Object.fromEntries(CAMPI_LOG.map((k, i) => [k, r[i]])); o.f = !!o.f; return o; });
 const media = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0), r1 = (x) => Math.round(x * 100) / 100;
 const CDN_LBA = "https://lba-media.s3.eu-south-1.amazonaws.com/";
 const urlImg = (l, k) => (!k ? null : /^https:/.test(k) ? k : l === "LBA" && /^[A-Za-z0-9]+$/.test(k) ? CDN_LBA + "variants/" + k + "/thumb" : null);
 
-// Il file che legge l'app: squadre, medie, forma, calendario di tutta la stagione e i tabellini delle ultime due settimane
+// Il file che legge l'app: squadre, medie, forma, calendario di tutta la stagione e i tabellini delle ultimi 8 giorni
 export function costruisciFile(lega, anno, gare0, box, foto = {}, ora = Date.now()) {
   const L = lega === "EL" ? "E" : "L", sig = (x) => L + x, gid = (g) => idGara(lega, lega === "EL" ? anno * 1000 + +g.cod : g.id), pid = (n) => idGioc(lega, n);
   const gare = [...gare0].sort((a, b) => (a.iso < b.iso ? -1 : 1)), squadre = {}, tm = {}, P = {}, partite = [], tab = {};
@@ -54,7 +57,7 @@ export function costruisciFile(lega, anno, gare0, box, foto = {}, ora = Date.now
     if (!g.fin) continue;
     for (const [s, casa, pf, pa] of [[g.c, 1, g.pc, g.pt], [g.t, 0, g.pt, g.pc]]) (tm[sig(s)] ||= []).push({ id, casa, pf, pa });
     const b = box[g.id]; if (!b) continue;
-    if (ora - Date.parse(g.iso) < 14 * 86400e3) tab[id] = b;
+    if (ora - Date.parse(g.iso) < 8 * 86400e3) tab[id] = b;
     for (const [s, avv, casa, righe] of [[g.c, g.t, 1, b.c], [g.t, g.c, 0, b.t]]) {
       const visti = new Set(righe.filter((r) => r[1] > 0).map((r) => r[0]));
       for (const q of Object.values(P)) if (q.sq === sig(s) && !visti.has(q.n)) q.salt++; // partite di fila saltate: qui non c'è un elenco infortuni
@@ -73,7 +76,7 @@ export function costruisciFile(lega, anno, gare0, box, foto = {}, ora = Date.now
   for (const q of Object.values(P)) {
     const m = (k) => r1(media(q.g.map((x) => x[k]))), id = pid(q.n), u = q.g.slice(-10).reverse();
     giocatori.push({ nome: q.nome, pid: id, nr: q.nr || null, sq: q.sq, min: m("mn"), pts: m("pt"), reb: m("rb"), ast: m("as"), gp: q.g.length, gs: q.g.filter((x) => x.ti).length, salt: q.salt, foto: urlImg(lega, foto[q.n]) });
-    forma[id] = { pts: u.map((x) => x.pt), reb: u.map((x) => x.rb), ast: u.map((x) => x.as), min: u.map((x) => x.mn), log: [...q.g].reverse().slice(0, 15).map(({ ti, ...x }) => x) };
+    forma[id] = { pts: u.map((x) => x.pt), reb: u.map((x) => x.rb), ast: u.map((x) => x.as), min: u.map((x) => x.mn), log: [...q.g].reverse().slice(0, 12).map((x) => CAMPI_LOG.map((k) => (k === "f" ? +x.f : x[k]))) };
   }
   return { v: 1, lega, anno, agg: new Date(ora).toISOString(), squadre, teams, fsq, giocatori, forma, partite, tab };
 }

@@ -1,7 +1,7 @@
 // NBA Schedine - app.js (parte dell'app: i file si caricano in ordine da index.html, vedi CLAUDE.md)
 "use strict";
 // Versione dell'app: alzala a ogni modifica a public/ (insieme al nome cache in sw.js)
-const VERSIONE = "170";
+const VERSIONE = "171";
 // ---------- router
 let timer = null;
 function route(force) {
@@ -9,6 +9,8 @@ function route(force) {
   const hsh = location.hash.replace(/^#/, "") || "/";
   const attivo = hsh.startsWith("/live") ? "live" : hsh.startsWith("/schedine") ? "schedine" : hsh.startsWith("/combo") || hsh.startsWith("/categoria") || hsh.startsWith("/mia") ? "consigli" : hsh.startsWith("/esiti") || hsh.startsWith("/storico") || hsh.startsWith("/conto") ? "storico" : hsh.startsWith("/diag") || hsh.startsWith("/statistiche") || hsh.startsWith("/registro") || hsh.startsWith("/impostazioni") ? "storico" : "partite";
   document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === attivo));
+  { const x = /^\/(?:partita|giocatore)\/(\d+)/.exec(hsh), s = /^\/squadra\/([A-Za-z]{2,4})/.exec(hsh); // un link apre da solo il campionato giusto
+    if (x) cambiaLega(legaDaId(x[1])); else if (s) cambiaLega(/^E[A-Z]{3}$/i.test(s[1]) ? "EL" : /^L[A-Z]{3}$/i.test(s[1]) ? "LBA" : "NBA"); }
   const cat = /^\/categoria\/(\d+)/.exec(hsh), m = /^\/partita\/(\d+)/.exec(hsh), gp = /^\/giocatore\/(\d+)/.exec(hsh);
   const rx = (window.RIDEE || []).find((r) => r[0].test(hsh));
   if (rx) rx[1](hsh.match(rx[0]));

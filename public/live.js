@@ -9,7 +9,7 @@ function schedaLive(D, p) {
   <div class="qr">${(p.qTr || []).map((q, i) => `<span class="${p.periodo === i + 1 ? "cur" : ""}">Q${i + 1} ${(p.qCasa || [])[i] ?? 0}-${q}</span>`).join("")}</div>
   ${andamentoLive(D, p)}
   <div class="bar" style="margin:6px 0 2px"><div style="width:${(p.pwLive * 100).toFixed(0)}%;background:${cc}"></div><div style="flex:1;background:${ct}"></div></div>
-  <div class="riga s" style="margin:0 0 6px"><span>1 ${esc(p.casa)} ${pct(p.pwLive)}</span><span>vittoria adesso</span><span>${esc(p.trasf)} ${pct(1 - p.pwLive)} 2</span></div>
+  <div class="riga s" style="margin:0 0 6px"><span>1 ${esc(sig(p.casa))} ${pct(p.pwLive)}</span><span>vittoria adesso</span><span>${esc(sig(p.trasf))} ${pct(1 - p.pwLive)} 2</span></div>
   <span class="chip">Totale ora ${p.ptCasa + p.ptTr}</span><span class="chip">Finale stimato ${p.proiTot.toFixed(0)}</span>${p.mercato ? `<span class="chip" style="color:${AM}">Bookmaker ${p.mercato.linea}: over ${pct(p.mercato.pMk)} (${p.mercato.minuti} min fa)</span><span class="chip" style="color:${colProb(Math.max(p.mercato.pNostra, 1 - p.mercato.pNostra))}">Nostra stima: ${p.mercato.pNostra >= 0.5 ? "over" : "under"} ${pct(Math.max(p.mercato.pNostra, 1 - p.mercato.pNostra))}</span>` : ""}</div>`;
 }
 // nome giocatore cliccabile verso la sua scheda
@@ -35,7 +35,7 @@ function aggiornaStoriaLive(D) {
       let ora = "in";
       if (fin) ora = q.pLive >= 0.5 ? "ok" : "no";
       else if (mm && q.cur != null && q.cur > T) ora = mm[1] === "over" ? "ok" : "no";
-      if (prima && prima !== ora && ora !== "in") eventiLive.push({ t: Date.now(), ok: ora === "ok", testo: q.testo, partita: `${p.casa} - ${p.trasf}` });
+      if (prima && prima !== ora && ora !== "in") eventiLive.push({ t: Date.now(), ok: ora === "ok", testo: q.testo, partita: `${sig(p.casa)} - ${sig(p.trasf)}` });
       statoGiocate[k] = ora;
     }
   }
@@ -46,7 +46,7 @@ function grafLive(p) {
   const w = 300, h = 70, X = (f) => (f * w).toFixed(1), Y = (v) => ((1 - v) * (h - 6) + 3).toFixed(1);
   const pts = a.map((q) => `${X(q.f)},${Y(q.p)}`).join(" ");
   const ca = T({ squadre: {} }, p.casa).c;
-  return `<div class="card" style="padding:10px 12px"><div class="riga s"><span>Probabilità di vittoria di ${esc(p.casa)} nel tempo</span><b style="color:var(--txt)">${pct(p.pwLive)}</b></div><svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" style="margin-top:6px"><line x1="0" x2="${w}" y1="${Y(0.5)}" y2="${Y(0.5)}" stroke="#2a3040" stroke-dasharray="4 4"/><polyline points="${pts}" fill="none" stroke="${OR}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg></div>`;
+  return `<div class="card" style="padding:10px 12px"><div class="riga s"><span>Probabilità di vittoria di ${esc(sig(p.casa))} nel tempo</span><b style="color:var(--txt)">${pct(p.pwLive)}</b></div><svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" style="margin-top:6px"><line x1="0" x2="${w}" y1="${Y(0.5)}" y2="${Y(0.5)}" stroke="#2a3040" stroke-dasharray="4 4"/><polyline points="${pts}" fill="none" stroke="${OR}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg></div>`;
 }
 function novitaLive() {
   const l = eventiLive.filter((e) => Date.now() - e.t < 15 * 60000).slice(-4).reverse(); if (!l.length) return "";
@@ -104,7 +104,7 @@ async function vistaLive(primo = true) {
     if (ultimoLive && Date.now() - ultimoLive.t < 10 * 60000) { APP.innerHTML = ultimoLive.html; APP.dataset.live = ultimoLive.chiavi; for (const k of Object.keys(bloccoLive)) delete bloccoLive[k]; Object.assign(bloccoLive, ultimoLive.blocchi); dipinto = true; }
     else { APP.innerHTML = topBar() + skel(); delete APP.dataset.live; }
   }
-  let D; try { D = await api("/api/live", 3000); } catch (e) { if (primo) APP.innerHTML = topBar() + errBox(e); timer = setTimeout(() => location.hash.startsWith("#/live") && vistaLive(false), 20000); return; }
+  let D; try { D = await api("/api/live" + legaQ(), 3000); } catch (e) { if (primo) APP.innerHTML = topBar() + errBox(e); timer = setTimeout(() => location.hash.startsWith("#/live") && vistaLive(false), 20000); return; }
   if (!location.hash.startsWith("#/live")) return;
   aggiornaStoriaLive(D); aggiornaCronaca(D);
   const B = []; // blocchi con chiave: si riscrive solo quello che cambia, così la pagina non lampeggia
@@ -112,7 +112,7 @@ async function vistaLive(primo = true) {
   if (D.partite.length && typeof stripLive === "function") B.push(["strip", stripLive(D)]);
   if (!D.partite.length) {
     let h = `<div class="vuoto"><b>Nessuna partita in corso.</b><br>Oggi: ${D.totali} partite, ${D.finite} finite.</div>`;
-    if (D.prossime.length) h += `<h2>Prossime partite</h2>` + D.prossime.map((q) => `<a class="card riga" href="#/partita/${q.id}"><div class="lg">${logo(q.casa, 28)}<b>${esc(q.casa)}</b><span class="s">-</span>${logo(q.trasf, 28)}<b>${esc(q.trasf)}</b></div><span class="s">${esc(q.ora)}</span></a>`).join("");
+    if (D.prossime.length) h += `<h2>Prossime partite</h2>` + D.prossime.map((q) => `<a class="card riga" href="#/partita/${q.id}"><div class="lg">${logo(q.casa, 28)}<b>${esc(sig(q.casa))}</b><span class="s">-</span>${logo(q.trasf, 28)}<b>${esc(sig(q.trasf))}</b></div><span class="s">${esc(q.ora)}</span></a>`).join("");
     B.push(["vuoto", h]);
   }
   B.push(["mie", mieGiocateLive(D)]);

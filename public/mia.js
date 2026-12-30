@@ -110,7 +110,7 @@ function rigaPick(D, x) {
 function topBar(D) {
   const ora = D && D.aggiornato ? new Date(D.aggiornato).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : "";
   const pf = ls.get("profilo", null), av = pf && pf.sq ? logo(pf.sq, 24) : `<i class="ti ti-user"></i>`;
-  return `<div class="top"><img class="logo" src="/icon-192.png" alt=""><div class="tt"><div class="nome">NBA Schedine</div>${ora ? `<div class="s">agg. ${ora}</div>` : ""}</div><a class="avt cerca" href="#/comandi" aria-label="Cerca"><i class="ti ti-search"></i></a><a class="avt" href="#/profilo" aria-label="Il mio profilo">${av}</a></div>`;
+  return `<div class="top"><img class="logo" src="/icon-192.png" alt=""><div class="tt"><div class="nome">NBA Schedine</div>${ora ? `<div class="s">agg. ${ora}</div>` : ""}</div><a class="avt cerca" href="#/comandi" aria-label="Cerca"><i class="ti ti-search"></i></a><a class="avt" href="#/profilo" aria-label="Il mio profilo">${av}</a></div>` + legaBar();
 }
 const GS = ["DOM", "LUN", "MAR", "MER", "GIO", "VEN", "SAB"], MESI = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
 const fmtET = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" });
@@ -144,7 +144,7 @@ function tabQuarti(p, D) {
   const a = p.qTr || [], b = p.qCasa || []; if (!a.length && !b.length) return "";
   const n = Math.max(a.length, b.length, 4), cur = p.stato === "in" ? (p.periodo || 0) : 0;
   const nm = (i) => (i < 4 ? "Q" + (i + 1) : i === 4 ? "OT" : "OT" + (i - 3));
-  const riga = (ab, q, tot) => `<tr><td><b>${esc(ab)}</b></td>${Array.from({ length: n }, (_, i) => `<td class="${cur === i + 1 ? "cur" : ""}">${q[i] ?? "–"}</td>`).join("")}<td class="tot">${tot ?? 0}</td></tr>`;
+  const riga = (ab, q, tot) => `<tr><td><b>${esc(sig(ab))}</b></td>${Array.from({ length: n }, (_, i) => `<td class="${cur === i + 1 ? "cur" : ""}">${q[i] ?? "–"}</td>`).join("")}<td class="tot">${tot ?? 0}</td></tr>`;
   return `<table class="qt"><tr><th></th>${Array.from({ length: n }, (_, i) => `<th>${nm(i)}</th>`).join("")}<th>TOT</th></tr>${riga(p.casa, b, p.ptCasa)}${riga(p.trasf, a, p.ptTr)}</table>`;
 }
 // illumina la squadra che ha appena segnato (confronta con l'ultimo punteggio visto)

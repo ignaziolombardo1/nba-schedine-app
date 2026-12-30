@@ -19,5 +19,7 @@ export const SQUADRE = {
   UTA: ["Utah Jazz", "Jazz", "#F9A01B"], UTAH: ["Utah Jazz", "Jazz", "#F9A01B"],
   WAS: ["Washington Wizards", "Wizards", "#E31837"], WSH: ["Washington Wizards", "Wizards", "#E31837"],
 };
-export const nome = (ab, breve = false) => { const t = SQUADRE[ab]; return t ? (breve ? t[1] : t[0]) : ab; };
-export const info = (ab) => ({ n: nome(ab), b: nome(ab, true), c: (SQUADRE[ab] || [])[2] || "#4a5060" });
+// squadre di Eurolega e Serie A: le aggiunge leghe.js quando legge i dati (sigle di 4 lettere: E... e L...)
+export const ALTRE = {};
+export const nome = (ab, breve = false) => { const t = SQUADRE[ab] || ALTRE[ab]; return t ? (breve ? t[1] : t[0]) : ab; };
+export const info = (ab) => ({ n: nome(ab), b: nome(ab, true), c: (SQUADRE[ab] || ALTRE[ab] || [])[2] || "#4a5060" });

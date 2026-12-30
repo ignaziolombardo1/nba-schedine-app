@@ -28,20 +28,21 @@ async function vistaGiocatore(pid) {
 
 
 // probabilità di una giocata scritta a mano, dal modello (stima e variabilità dei giocatori, totale e squadre)
+const STDL = (k, nba) => { const p = window.__D && window.__D.par; return p && p.std ? p.std[k] : nba; };
 function probCustom(g, c) {
   const over = (v, sd, t) => 1 - phi((t - v) / sd);
   let v, sd, nome = "", pid = null, sq = null, k = c.k;
   if (k === "win") {
     const casa = c.sq === g.casa, p = casa ? g.r.pw : 1 - g.r.pw, nm = T(window.__D, c.sq).b, m = casa ? g.r.margine : -g.r.margine;
-    return { id: "mio_" + Date.now() + Math.random().toString(36).slice(2, 6), chiave: null, testo: `${casa ? "1" : "2"} · ${nm} vince`, prob: p, partita: `${g.casa} - ${g.trasf}`, g: g.id, pid: null, sq: c.sq, k: "win", dir: "over", soglia: null, nome: null, mia: true, stima: m };
+    return { id: "mio_" + Date.now() + Math.random().toString(36).slice(2, 6), chiave: null, testo: `${casa ? "1" : "2"} · ${nm} vince`, prob: p, partita: `${sig(g.casa)} - ${sig(g.trasf)}`, g: g.id, pid: null, sq: c.sq, k: "win", dir: "over", soglia: null, nome: null, mia: true, stima: m };
   }
-  if (k === "tot") { v = g.r.totale; sd = 17; nome = "Totale"; }
-  else if (k === "sq") { v = c.sq === g.casa ? g.r.ptCasa : g.r.ptTr; sd = 12; sq = c.sq; nome = T(window.__D, c.sq).b; }
+  if (k === "tot") { v = g.r.totale; sd = STDL("Totale", 17); nome = "Totale"; }
+  else if (k === "sq") { v = c.sq === g.casa ? g.r.ptCasa : g.r.ptTr; sd = STDL("Squadra", 12); sq = c.sq; nome = T(window.__D, c.sq).b; }
   else { const pl = g.giocatori.find((x) => x.pid === c.pid); if (!pl) return null; const o = pl[k]; v = o.v; sd = o.sd; nome = pl.nome; pid = pl.pid; sq = pl.sq; if (pl.inf === "dubbio") c.pg = (pl[k].pg ?? 0.5); }
   let p = over(v, sd, c.soglia); if (c.dir === "under") p = 1 - p; p *= c.pg || 1;
   const u = k === "pts" ? "pt" : k === "reb" ? "rimb." : k === "ast" ? "ass." : "punti";
   const testo = k === "tot" ? `Totale ${c.dir} ${c.soglia}` : k === "sq" ? `${nome} ${c.dir} ${c.soglia} punti` : `${nome} ${c.dir} ${c.soglia} ${u}`;
-  return { id: "mio_" + Date.now() + Math.random().toString(36).slice(2, 6), chiave: null, testo, prob: p, partita: `${g.casa} - ${g.trasf}`, g: g.id, pid, sq, k, dir: c.dir, soglia: c.soglia, nome: k === "tot" || k === "sq" ? null : nome, mia: true, stima: v };
+  return { id: "mio_" + Date.now() + Math.random().toString(36).slice(2, 6), chiave: null, testo, prob: p, partita: `${sig(g.casa)} - ${sig(g.trasf)}`, g: g.id, pid, sq, k, dir: c.dir, soglia: c.soglia, nome: k === "tot" || k === "sq" ? null : nome, mia: true, stima: v };
 }
 async function vistaMia() {
   const back = `<a class="back" href="#/combo"><i class="ti ti-chevron-left"></i>Consigli</a>`;
@@ -64,8 +65,8 @@ async function vistaMia() {
       });
       return;
     }
-    const q = L.reduce((a, l) => a / Math.max(0.05, l.prob), 1), p = L.reduce((a, l) => a * l.prob, 1), stessa = new Set(L.map((l) => l.g)).size < L.length, pLeg = (() => { const m = new Map(); for (const l of L) m.set(l.g, [...(m.get(l.g) || []), l.prob]); return [...m.values()].reduce((a, v) => a * (v.length > 1 ? Math.min(...v) : v[0]), 1); })();
-    el.innerHTML = L.map((l, i) => `<div class="card cardp"><div style="min-width:0"><div class="s">${esc(l.partita)}${l.mia ? " · scelta da te" : ""}</div><div style="font-weight:500">${esc(l.testo)}</div></div><div style="text-align:right"><div class="v" style="color:${colProb(l.prob)}">${pct(l.prob)}</div><button class="chipbtn" data-rm="${i}" style="padding:2px 9px;font-size:11px">Togli</button></div></div>`).join("") +
+    const q = L.reduce((a, l) => a / Math.max(0.05, l.prob), 1), p = L.reduce((a, l) => a * l.prob, 1), stessa = (() => { const m = {}; for (const l of L) (m[l.g] ||= []).push(l); return Object.values(m).some((v) => v.length > 1 && !(v.length === 2 && v[0].cmb && v[0].cmb === v[1].cmb)); })(), pLeg = (() => { const m = new Map(); for (const l of L) m.set(l.g, [...(m.get(l.g) || []), l.prob]); return [...m.values()].reduce((a, v) => a * (v.length > 1 ? Math.min(...v) : v[0]), 1); })();
+    el.innerHTML = L.map((l, i) => `<div class="card cardp"><div style="min-width:0"><div class="s">${esc(l.partita)}${l.cmb ? (l.k === "win" ? " · combo" : " · combo: % se la squadra vince") : l.mia ? " · scelta da te" : ""}</div><div style="font-weight:500">${esc(l.testo)}</div></div><div style="text-align:right"><div class="v" style="color:${colProb(l.prob)}">${pct(l.prob)}</div><button class="chipbtn" data-rm="${i}" style="padding:2px 9px;font-size:11px">Togli</button></div></div>`).join("") +
     `<div class="card"><div class="row3"><div class="tile"><b>${(p * 100).toFixed(0)}%</b><span>tutte centrate</span></div><div class="tile"><b>${q.toFixed(2)}</b><span>quota giusta</span></div><div class="tile"><b>${L.length}</b><span>giocate</span></div></div>${stessa ? `<div class="cap" style="margin:8px 0 0;color:${AM}">Ci sono più giocate della stessa partita: la probabilità reale è diversa da quella calcolata: tra <b>${(pLeg * 100).toFixed(0)}%</b> (giocate molto legate) e <b>${(p * 100).toFixed(0)}%</b> (indipendenti).</div>` : ""}${confrontoMia(L, p, D)}
     <div class="grid2" style="margin-top:10px"><input class="linea" inputmode="decimal" placeholder="Quota offerta (es. 4.50)" id="miaq" style="margin:0"><input class="linea" inputmode="decimal" placeholder="Puntata €" id="miap" value="${impo().puntata}" style="margin:0"></div><div id="miaval"></div>
     <button class="btn" id="miaok" style="margin:6px 0 0"><i class="ti ti-notebook"></i> Salva e segui in diretta</button><div class="grid2" style="gap:8px;margin-top:8px"><button class="btn" id="miacp" style="margin:0"><i class="ti ti-copy"></i> Copia</button><button class="btn" id="miasvuota" style="margin:0">Svuota</button></div></div>`;
@@ -201,7 +202,7 @@ async function vistaCombo(force) {
     if (tutti.length) {
       h += `<h2>I migliori della giornata</h2><div class="card">`;
       for (const [m, c] of Object.entries(MERC)) {
-        h += `<div class="s" style="margin-top:8px">${m.toUpperCase()}</div>` + [...tutti].sort((a, b) => b[c.k].v - a[c.k].v).slice(0, 5).map((p, i) => `<div class="riga" style="padding:3px 0"><span>${i + 1}. <b style="color:${T(D, p.sq).c}">${esc(p.sq)}</b> ${esc(p.nome)}</span><b style="color:${i === 0 ? OR : "#f2f2f2"}">${p[c.k].v.toFixed(1)}</b></div>`).join("");
+        h += `<div class="s" style="margin-top:8px">${m.toUpperCase()}</div>` + [...tutti].sort((a, b) => b[c.k].v - a[c.k].v).slice(0, 5).map((p, i) => `<div class="riga" style="padding:3px 0"><span>${i + 1}. <b style="color:${T(D, p.sq).c}">${esc(sig(p.sq))}</b> ${esc(p.nome)}</span><b style="color:${i === 0 ? OR : "#f2f2f2"}">${p[c.k].v.toFixed(1)}</b></div>`).join("");
       }
       h += `</div>`;
     }
@@ -219,10 +220,11 @@ async function vistaStudio(id, force) {
   const mer = ls.get("mercato", "Punti");
   let h = `<a class="back" href="#/"><i class="ti ti-chevron-left"></i>Partite</a>` + schedaPartita(D, p, picks[0], false);
   if (typeof consigliPartita === "function") h += consigliPartita(D, p, picks);
-  const S = { p: "", pt: "", rb: "", as: "", s: "", g: "", q: "" }; // sezioni: p Panoramica, pt/rb/as giocatori per categoria, s Squadre, g Formazioni, q Quote e note
+  const S = { p: "", c: "", pt: "", rb: "", as: "", s: "", g: "", q: "" }; // sezioni: p Panoramica, pt/rb/as giocatori per categoria, s Squadre, g Formazioni, q Quote e note
   S.p += sintesiPartita(D, p);
   { const best = [...picks].sort((a, b) => b.prob - a.prob)[0];
     if (best) S.p += `<div class="gdg" style="margin-top:10px"><div class="gt">Giocata migliore</div><div class="gx">${esc(best.testo)}</div><div class="gp"><b style="color:${colProb(best.prob)}">${Math.round(best.prob * 100)}%</b><span class="s">stima ${esc(best.stima)}</span></div><div class="gb"><i style="width:${Math.round(best.prob * 100)}%"></i></div></div>`; }
+  if (p.stato === "pre" && typeof comboRiga === "function") { S.p += comboRiga(D, p); S.c = `<div id="cmbx"></div>`; }
   if (typeof doppia15 === "function") S.p += doppia15(D, p, picks);
   { const n = ls.get("hintNews", 0); if (n < 3) { ls.set("hintNews", n + 1); S.p += `<div class="cap" style="margin:8px 0 0"><i class="ti ti-news"></i> Tocca il logo di una squadra per la sua pagina e le sue notizie.</div>`; } }
   // 1) i migliori delle due squadre con le loro medie
@@ -252,16 +254,17 @@ async function vistaStudio(id, force) {
   }
   S.s = `<div id="stl-s"></div>` + S.s;
   if (p.inf && p.inf.length) S.q += `<h2>Infortuni segnalati</h2>` + p.inf.map((i) => `<div class="card" style="padding:9px 12px"><b>${esc(i.nome)}</b> <span class="s">(${esc(T(D, i.sq).b)})</span> <span style="color:${i.stato === "out" ? RD : AM}">${i.stato === "out" ? "Fuori, escluso dai calcoli" : "In dubbio, ancora incluso"}</span><div class="s">${esc(i.dettaglio)}</div></div>`).join("");
-  const note = ["Infortuni: l'app legge l'elenco di ESPN ed esclude chi è «out». Controlla le ultime notizie e le formazioni poco prima della partita.", "Riposo: è considerato solo il back-to-back (squadra che ha giocato ieri, circa un punto in meno).", "Rimbalzi e assist: stima semplice basata sulla media e sul ritmo di gioco, meno precisa dei punti.", "Quote bookmaker: la stima finale unisce il modello (40%) e il mercato (60%). Se le due stime sono molto distanti, di solito il mercato sa qualcosa che il modello non vede (infortuni, formazioni): fidati meno della giocata."];
+  const note = europa() ? ["Assenze: qui non esiste un elenco infortuni. L'app esclude chi ha saltato le ultime due partite e segna in dubbio chi ha saltato l'ultima: controlla sempre le notizie prima di giocare.", "Quote bookmaker: non disponibili per questo campionato, la stima è del solo modello. Confronta sempre la quota giusta con quella del tuo sito."] : ["Infortuni: l'app legge l'elenco di ESPN ed esclude chi è «out». Controlla le ultime notizie e le formazioni poco prima della partita.", "Riposo: è considerato solo il back-to-back (squadra che ha giocato ieri, circa un punto in meno).", "Rimbalzi e assist: stima semplice basata sulla media e sul ritmo di gioco, meno precisa dei punti.", "Quote bookmaker: la stima finale unisce il modello (40%) e il mercato (60%). Se le due stime sono molto distanti, di solito il mercato sa qualcosa che il modello non vede (infortuni, formazioni): fidati meno della giocata."];
   if (Math.abs(r.margine) >= 10) note.push("Margine stimato ampio: nei finali sbilanciati i titolari possono giocare meno minuti, con rischio per gli over sui giocatori.");
   if (Math.abs(r.margine) < 3) note.push("Partita molto equilibrata: lo spread è poco affidabile, conta di più il totale.");
-  for (const s of [p.casa, p.trasf]) if ((D.b2b || []).includes(s)) note.push(`${T(D, s).b} ha giocato ieri: stima ridotta di circa 1.2 punti.`);
+  for (const s of [p.casa, p.trasf]) if ((D.b2b || []).includes(s)) note.push(`${T(D, s).b} ha giocato ieri: stima ridotta di circa ${europa() ? "0,8" : "1,2"} punti.`);
   S.q += `<h2>Da controllare prima di decidere</h2><div class="cap" style="display:grid;gap:6px">${note.map((n) => `<div>• ${esc(n)}</div>`).join("")}</div>`;
-  { const nT = (t) => picks.filter((x) => x.tipo === t).length, sez = [["p", "Panoramica", picks.length], ["pt", "Punti", nT("Punti")], ["rb", "Rimbalzi", nT("Rimbalzi")], ["as", "Assist", nT("Assist")], ["s", "Squadre", nT("Squadra") + nT("Totale") + nT("Vincente")], ["g", "Formazioni", p.giocatori.length], ["q", "Quote e note", (p.inf || []).length || ""]];
+  { const nT = (t) => picks.filter((x) => x.tipo === t).length, sez = [["p", "Panoramica", picks.length], ...(S.c ? [["c", "Vince + punti", ""]] : []), ["pt", "Punti", nT("Punti")], ["rb", "Rimbalzi", nT("Rimbalzi")], ["as", "Assist", nT("Assist")], ["s", "Squadre", nT("Squadra") + nT("Totale") + nT("Vincente")], ["g", "Formazioni", p.giocatori.length], ["q", "Quote e note", (p.inf || []).length || ""]];
     let at = ls.get("studioSez", "p"); if (!S[at]) at = "p";
     h += `<div class="stbar" id="stbar">${sez.map(([k, n, c]) => `<button class="stb${k === at ? " on" : ""}" data-sez="${k}">${n}${c !== "" ? `<em>${c}</em>` : ""}</button>`).join("")}</div>` + sez.map(([k]) => `<div class="stsec" data-sec="${k}"${k === at ? "" : " hidden"}>${S[k]}</div>`).join(""); }
   APP.innerHTML = h;
   APP.querySelectorAll("[data-sez]").forEach((b) => (b.onclick = () => { ls.set("studioSez", b.dataset.sez); APP.querySelectorAll("[data-sez]").forEach((x) => x.classList.toggle("on", x === b)); APP.querySelectorAll(".stsec").forEach((e) => { e.hidden = e.dataset.sec !== b.dataset.sez; }); const bar = $("#stbar"); if (bar) bar.scrollIntoView({ block: "start", behavior: "smooth" }); }));
+  if (S.c) comboDisegna(D, p);
   if (typeof rosaUfficiale === "function") rosaUfficiale(D, p, picks);
   const stF = {}, stO = {};
   const nomiT = { Vincente: "Chi vince", Totale: "Punti totali", Squadra: "Punti delle squadre" };
@@ -303,8 +306,8 @@ async function vistaStudio(id, force) {
       l.map((x) => `<div class="riga rg"><div><div style="font-weight:500">${x.casa ? "in casa di " + esc(T(D, p.casa).b) : "in casa di " + esc(T(D, p.trasf).b)}</div><div class="s">${esc(x.data)}</div></div><b style="color:${x.vinta ? GR : RD}">${x.pf}-${x.pa}</b></div>`).join("") + `</div>`;
   }).catch(() => { const el = $("#h2h"); if (el) el.innerHTML = `<div class="cap">Scontri diretti non disponibili.</div>`; });
   if (typeof confrontoSquadre === "function") confrontoSquadre(D, p);
-  if (typeof storiaLinee === "function") storiaLinee(p);
-  if (typeof arbitriPartita === "function") arbitriPartita(p);
+  if (!europa() && typeof storiaLinee === "function") storiaLinee(p);
+  if (!europa() && typeof arbitriPartita === "function") arbitriPartita(p);
   Promise.all([p.casa, p.trasf].map((s) => api("/api/ultime?s=" + s, 600000).catch(() => null))).then((res) => {
     const el = $("#ultime"); if (!el) return;
     el.innerHTML = res.map((x, i) => ultimeHtml(D, [p.casa, p.trasf][i], x && x.ultime)).join("");
@@ -314,7 +317,7 @@ function mercatoPartita(p) {
   const r = p.r, mk = r.mk; if (!mk || (!mk.tot && !mk.spr)) return `<div class="s" style="margin-top:8px">Nessuna quota bookmaker ancora per questa partita: stima del solo modello.</div>`;
   let h = `<div class="mk">`;
   if (mk.tot) h += `<div class="riga s"><span>BOOKMAKER · TOTALE ${mk.tot.linea}</span><span>${divTag(mk.tot.div)}</span></div><div class="grid3"><div><b style="color:${colProb(mk.tot.pMk)}">${pct(mk.tot.pMk)}</b><span>mercato over</span></div><div><b>${mk.totaleModello.toFixed(1)}</b><span>solo modello</span></div><div><b>${r.totale.toFixed(1)}</b><span>stima finale</span></div></div><div class="s">${mk.tot.n} ${mk.tot.n === 1 ? "libro" : "libri"} · il modello da solo darebbe over ${pct(mk.tot.pMod)}, insieme al mercato ${pct(mk.tot.pFin)}</div>`;
-  if (mk.spr) h += `<div class="riga s" style="margin-top:8px"><span>BOOKMAKER · SPREAD ${esc(p.casa)} ${mk.spr.linea > 0 ? "+" : ""}${mk.spr.linea}</span><span>${divTag(mk.spr.div)}</span></div><div class="s">Margine stimato dal modello ${mk.margineModello.toFixed(1)}, dal mercato ${mk.spr.muMk.toFixed(1)}, finale ${r.margine.toFixed(1)} (a favore di ${esc(p.casa)}).</div>`;
+  if (mk.spr) h += `<div class="riga s" style="margin-top:8px"><span>BOOKMAKER · SPREAD ${esc(sig(p.casa))} ${mk.spr.linea > 0 ? "+" : ""}${mk.spr.linea}</span><span>${divTag(mk.spr.div)}</span></div><div class="s">Margine stimato dal modello ${mk.margineModello.toFixed(1)}, dal mercato ${mk.spr.muMk.toFixed(1)}, finale ${r.margine.toFixed(1)} (a favore di ${esc(sig(p.casa))}).</div>`;
   return h + `</div>`;
 }
 function gauge(stima, linea) {
@@ -326,7 +329,7 @@ function aggiornaTot(r) {
   const el = $("#totp"), v = parseFloat($("#lt").value);
   if (!el) return;
   if (!v) { el.textContent = `Senza linea: punti totali stimati ${r.totale.toFixed(1)}. Inserisci la linea per ottenere le probabilità.`; return; }
-  const po = 1 - phi((v - r.totale) / 17);
+  const po = 1 - phi((v - r.totale) / STDL("Totale", 17));
   el.innerHTML = `Over ${v}: <b style="color:${po >= 0.7 ? GR : po >= 0.5 ? OR : MU}">${pct(po)}</b> · Under: <b style="color:${1 - po >= 0.7 ? GR : 1 - po >= 0.5 ? OR : MU}">${pct(1 - po)}</b>`;
 }
 function spark(vals, soglia, col) {
@@ -363,7 +366,7 @@ function schedaGiocatore(D, gid, x, mer, c) {
   const rec = o.rec != null ? `<div style="margin-top:10px"><span class="s">CONSIGLIATO</span><div style="font-weight:600;color:${GR}">over ${o.rec} ${c.u} · ${pct(o.lad.find((q) => q[0] === o.rec)[1])}</div></div>` : `<div class="s" style="margin-top:10px">Nessuna soglia sopra il 70%: giocatore poco sicuro.</div>`;
   const lad = o.lad.map(([t, pr]) => { const col = pr >= 0.7 ? GR : pr >= 0.5 ? AM : MU; return `<span style="color:${col};${t === o.rec ? "border:1px solid " + col : ""}">over ${t} · ${pct(pr)}</span>`; }).join("");
   const key = `${gid}_${x.pid || x.nome}_${mer}`;
-  return `<div class="card pl"><div class="lg">${foto(x.pid, 48)}<div style="min-width:0"><div class="tn">${nrTag(x.nr)}${x.pid ? `<a href="#/giocatore/${esc(x.pid)}" style="color:inherit;text-decoration:none">${esc(x.nome)}</a>` : esc(x.nome)}${dub}</div><div class="s">${esc(x.sq)} · ${Math.round(x.min)} min attesi</div>${x.assenze && x.boost && x.boost[c.k] >= 0.3 ? `<div class="s" style="color:${AM}">+${x.boost[c.k].toFixed(1)} ${c.u} per l'assenza di ${esc(x.assenze.join(", "))}</div>` : ""}</div></div>
+  return `<div class="card pl"><div class="lg">${foto(x.pid, 48)}<div style="min-width:0"><div class="tn">${nrTag(x.nr)}${x.pid ? `<a href="#/giocatore/${esc(x.pid)}" style="color:inherit;text-decoration:none">${esc(x.nome)}</a>` : esc(x.nome)}${dub}</div><div class="s">${esc(sig(x.sq))} · ${Math.round(x.min)} min attesi</div>${x.assenze && x.boost && x.boost[c.k] >= 0.3 ? `<div class="s" style="color:${AM}">+${x.boost[c.k].toFixed(1)} ${c.u} per l'assenza di ${esc(x.assenze.join(", "))}</div>` : ""}</div></div>
   <div class="row3">${tile("Punti", x.pts.v, mer === "Punti")}${tile("Rimbalzi", x.reb.v, mer === "Rimbalzi")}${tile("Assist", x.ast.v, mer === "Assist")}</div>${rec}${lineaTipica(o, c)}${quoteGioc(o, c)}${formaHtml(x, mer, c, o)}
   <div class="s" style="margin-top:8px">ALTRE SOGLIE POSSIBILI</div><div class="lad">${lad}</div>
   <input class="linea" inputmode="decimal" placeholder="Tua linea ${mer.toLowerCase()} (es. ${(Math.round(o.v * 2) / 2)})" data-lk="${esc(key)}" data-v="${o.v}" data-sd="${o.sd}" value="${esc(ls.get("L_" + key, ""))}"><div class="s" data-lp="${esc(key)}"></div></div>`;
@@ -389,7 +392,7 @@ function andamentoLive(D, p) {
   qt.forEach((q, i) => { a += qc[i] ?? 0; b += q; pts.push(a - b); att.push(p.r.margine * Math.min(1, (i + 1) / 4)); });
   const w = 300, h = 64, mx = Math.max(6, ...pts.map(Math.abs), ...att.map(Math.abs)), X = (i) => (i / Math.max(1, pts.length - 1) * (w - 12) + 6).toFixed(1), Y = (v) => (h / 2 - v / mx * (h / 2 - 6)).toFixed(1);
   const t = p.ptCasa + p.ptTr, prev = p.r.totale * p.f, rit = t - prev, mar = (p.ptCasa - p.ptTr) - p.r.margine * p.f, cc = T(D, p.casa).b;
-  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;margin:6px 0 2px"><line x1="0" x2="${w}" y1="${Y(0)}" y2="${Y(0)}" stroke="${MU}" stroke-width="1" opacity=".5"/><polyline fill="none" stroke="${MU}" stroke-dasharray="4 3" stroke-width="1.5" opacity=".8" points="${att.map((v, i) => X(i) + "," + Y(v)).join(" ")}"/><polyline fill="none" stroke="${OR}" stroke-width="2.5" stroke-linejoin="round" points="${pts.map((v, i) => X(i) + "," + Y(v)).join(" ")}"/>${pts.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="${i === pts.length - 1 ? 4 : 2.2}" fill="${OR}"/>`).join("")}<text x="6" y="10" fill="${MU}" font-size="9">1 ${esc(p.casa)} avanti</text><text x="6" y="${h - 3}" fill="${MU}" font-size="9">2 ${esc(p.trasf)} avanti</text></svg>
+  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;margin:6px 0 2px"><line x1="0" x2="${w}" y1="${Y(0)}" y2="${Y(0)}" stroke="${MU}" stroke-width="1" opacity=".5"/><polyline fill="none" stroke="${MU}" stroke-dasharray="4 3" stroke-width="1.5" opacity=".8" points="${att.map((v, i) => X(i) + "," + Y(v)).join(" ")}"/><polyline fill="none" stroke="${OR}" stroke-width="2.5" stroke-linejoin="round" points="${pts.map((v, i) => X(i) + "," + Y(v)).join(" ")}"/>${pts.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="${i === pts.length - 1 ? 4 : 2.2}" fill="${OR}"/>`).join("")}<text x="6" y="10" fill="${MU}" font-size="9">1 ${esc(sig(p.casa))} avanti</text><text x="6" y="${h - 3}" fill="${MU}" font-size="9">2 ${esc(sig(p.trasf))} avanti</text></svg>
   <div class="s" style="margin-bottom:4px">Linea arancione: scarto reale. Tratteggiata: scarto previsto dal modello. <b style="color:${Math.abs(rit) < 4 ? MU : rit > 0 ? GR : AM}">Ritmo ${rit >= 0 ? "+" : ""}${rit.toFixed(0)} punti ${rit >= 0 ? "sopra" : "sotto"} il previsto</b>${Math.abs(mar) >= 3 ? ` · ${esc(cc)} ${mar > 0 ? "meglio" : "peggio"} del previsto di ${Math.abs(mar).toFixed(0)}` : ""}.</div>`;
 }
 
@@ -398,5 +401,5 @@ function sintesiPartita(D, p) {
   const r = p.r || {}, pw = r.pw != null ? r.pw : null, fav = r.margine >= 0 ? p.casa : p.trasf, pf = pw != null ? (r.margine >= 0 ? pw : 1 - pw) : null;
   const b2b = [p.casa, p.trasf].filter((x) => (D.b2b || []).includes(x)).map((x) => T(D, x).b), out = (p.inf || []).filter((i) => i.stato === "out").length, dub = (p.inf || []).filter((i) => i.stato !== "out").length;
   const v = (x) => (x != null && Number.isFinite(+x) ? Math.round(+x * 10) / 10 : "–");
-  return `<div class="card sint"><div class="sintr"><div><span class="s">Punteggio atteso</span><b>${esc(p.casa)} ${v(r.ptCasa)} – ${v(r.ptTr)} ${esc(p.trasf)}</b></div><div><span class="s">Totale</span><b>${v(r.totale)}</b></div></div><div class="sintr"><div><span class="s">Favorita</span><b>${esc(T(D, fav).b)} ${pf != null ? Math.round(pf * 100) + "%" : ""}</b></div><div><span class="s">Margine</span><b>${v(Math.abs(r.margine))}</b></div></div>${b2b.length || out || dub ? `<div class="s" style="margin-top:6px">${b2b.length ? `Ha giocato ieri: ${esc(b2b.join(", "))}. ` : ""}${out ? `${out} fuori. ` : ""}${dub ? `${dub} in dubbio.` : ""}</div>` : ""}</div>`;
+  return `<div class="card sint"><div class="sintr"><div><span class="s">Punteggio atteso</span><b>${esc(sig(p.casa))} ${v(r.ptCasa)} – ${v(r.ptTr)} ${esc(sig(p.trasf))}</b></div><div><span class="s">Totale</span><b>${v(r.totale)}</b></div></div><div class="sintr"><div><span class="s">Favorita</span><b>${esc(T(D, fav).b)} ${pf != null ? Math.round(pf * 100) + "%" : ""}</b></div><div><span class="s">Margine</span><b>${v(Math.abs(r.margine))}</b></div></div>${b2b.length || out || dub ? `<div class="s" style="margin-top:6px">${b2b.length ? `Ha giocato ieri: ${esc(b2b.join(", "))}. ` : ""}${out ? `${out} fuori. ` : ""}${dub ? `${dub} in dubbio.` : ""}</div>` : ""}</div>`;
 }

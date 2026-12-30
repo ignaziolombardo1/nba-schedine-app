@@ -40,7 +40,7 @@ function seguiPunteggi(D) {
   const giro = async () => {
     if (location.hash !== "" && location.hash !== "#/") return;
     try {
-      const L = await (await fetch("/api/live")).json(); if (L.errore) throw 0;
+      const L = await (await fetch("/api/live" + legaQ())).json(); if (L.errore) throw 0;
       const vive = new Set(L.partite.map((x) => x.id)); let cambio = false;
       for (const x of L.partite) {
         const c = APP.querySelector(`[data-gid="${x.id}"]`); if (!c) continue;
@@ -127,8 +127,8 @@ const firmaDati = (D) => (D.erroreAgg ? "E" : "") + D.partite.map((p) => p.id + 
 function disegnaPartite(D, conPoll, daCache) {
   firmaHome = firmaDati(D); ultimoD = D;
   const top = (id) => D.picks.find((x) => x.g === id);
-  let h = topBar(D) + rigaEsplora() + giorniChips();
-  if (!D.partite.length) h += `<div class="vuoto">Nessuna partita trovata per questo giorno. Prova un altro giorno.</div>`;
+  let h = topBar(D) + (europa() ? "" : rigaEsplora()) + giorniChips();
+  if (!D.partite.length) h += `<div class="vuoto">Nessuna partita trovata per questo giorno.${D.prossimo ? `<br><button class="btn" data-vai="${esc(D.prossimo)}" style="margin-top:10px">Vai alle prossime: ${esc(nomeGiorno(D.prossimo.replace(/(\d{4})(\d\d)(\d\d)/, "$1-$2-$3")))}</button>` : " Prova un altro giorno."}</div>`;
   h += avvisiDati(D, daCache);
   h += bannerErrore(D) + (typeof avvisoBackup === "function" ? avvisoBackup() : "") + (homeOn("budget") ? avvisoBudget() : "") + (homeOn("radar") ? bannerRadar(D) : "") + (homeOn("aperte") ? riepilogoAperte(D) : "") + (homeOn("giorno") ? giocataDelGiorno(D) : "");
   if (homeOn("mercato")) { const m = confrontoMercato(D); if (m) h += `<details class="dt"><summary>Confronto con i bookmaker</summary>${m}</details>`; }
@@ -139,10 +139,10 @@ function disegnaPartite(D, conPoll, daCache) {
     h += `<h2 class="sez${st === "in" ? " live" : ""}">${st === "in" ? '<span class="dot"></span>' : ""}${t}<span class="n">${l.length}</span></h2>` + l.map((p) => schedaPartita(D, p, top(p.id), true)).join("");
   }
   if (D.ieri.length) {
-    h += `<details class="dt"><summary>Risultati di ieri (${D.ieri.length})</summary>` + D.ieri.map((p) => `<div class="card"><div class="riga"><div class="lg">${logo(p.trasf, 28)}<b>${esc(p.trasf)}</b></div><b style="font-size:18px">${p.ptTr} - ${p.ptCasa}</b><div class="lg"><b>${esc(p.casa)}</b>${logo(p.casa, 28)}</div></div></div>`).join("") + `</details>`;
+    h += `<details class="dt"><summary>Risultati di ieri (${D.ieri.length})</summary>` + D.ieri.map((p) => `<div class="card"><div class="riga"><div class="lg">${logo(p.trasf, 28)}<b>${esc(sig(p.trasf))}</b></div><b style="font-size:18px">${p.ptTr} - ${p.ptCasa}</b><div class="lg"><b>${esc(sig(p.casa))}</b>${logo(p.casa, 28)}</div></div></div>`).join("") + `</details>`;
   }
   h += `<button class="btn" id="agg"><i class="ti ti-refresh"></i> Aggiorna ora</button>`;
-  APP.innerHTML = h; bindGiorni(); $("#agg").onclick = () => route(true); if (homeOn("news")) notizieHome(); coloraGiocatoriHome(D);
+  APP.innerHTML = h; bindGiorni(); APP.querySelectorAll("[data-vai]").forEach((b) => (b.onclick = () => { giorno = b.dataset.vai; ls.set("giorno", giorno); route(); })); $("#agg").onclick = () => route(true); if (homeOn("news") && !europa()) notizieHome(); coloraGiocatoriHome(D);
   if (conPoll) seguiPunteggi(D);
   if (D.erroreAgg) { clearTimeout(timer); timer = setTimeout(() => { if ((location.hash.replace(/^#/, "") || "/") === "/") route(true); }, 25000); }
 }

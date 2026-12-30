@@ -20,6 +20,20 @@ function erf(x) { const s = x < 0 ? -1 : 1; x = Math.abs(x); const t = 1 / (1 + 
 const phi = (x) => 0.5 * (1 + erf(x / Math.SQRT2));
 const pct = (p) => Math.round(p * 100) + "%";
 
+// ---------- campionato: NBA, Eurolega (EL) o Serie A di basket (LBA). Le squadre europee hanno sigle di 4 lettere (E..., L...) e id che iniziano per 91 / 92
+const LEGHE = [["NBA", "NBA"], ["EL", "Eurolega"], ["LBA", "Serie A"]];
+let lega = ls.get("lega", "NBA"); if (!LEGHE.some((x) => x[0] === lega)) lega = "NBA";
+const europa = () => lega !== "NBA";
+const legaDaId = (id) => { const s = String(id || ""); return s.length === 9 || s.length === 8 ? (s.startsWith("91") ? "EL" : s.startsWith("92") ? "LBA" : "NBA") : "NBA"; };
+const sig = (ab) => (/^[EL][A-Z]{3}$/.test(ab || "") ? ab.slice(1) : ab); // sigla da mostrare
+const legaQ = (c = "?") => (europa() ? c + "lega=" + lega : "");
+const legaBar = () => `<div class="lgbar" role="tablist">${LEGHE.map(([k, n]) => `<button class="${k === lega ? "on" : ""}" data-lega="${k}" role="tab" aria-selected="${k === lega}">${n}</button>`).join("")}</div>`;
+function cambiaLega(l) { if (l === lega) return; lega = l; ls.set("lega", l); try { ultimoD = null; ultimoLive = null; } catch {} }
+document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-lega]"); if (!b) return; cambiaLega(b.dataset.lega); route(); });
+// loghi e foto europei: gli indirizzi arrivano con i dati e restano sul telefono
+const IMGL = ls.get("imgL", {});
+function tieniImg(d) { if (!d || !d.img) return; let n = 0; for (const [k, u] of Object.entries(d.img)) if (IMGL[k] !== u && /^https:/.test(u)) { IMGL[k] = u; n++; } if (n) ls.set("imgL", IMGL); }
+
 // ---------- dati
 let giorno = ls.get("giorno", 0);
 if (typeof giorno !== "number" && !/^\d{8}$/.test(String(giorno))) giorno = 0;
@@ -50,13 +64,13 @@ async function api(path, ttl = 0) {
   const r = await fetch(path);
   const txt = await r.text(); let d; try { d = JSON.parse(txt); } catch { throw new Error(/^\s*<(!doctype|html)/i.test(txt) ? `Il server è momentaneamente sovraccarico o non raggiungibile (errore ${r.status}). Riprova tra qualche secondo.` : `Il server ha risposto con un errore (${r.status}): ${String(txt).replace(/\s+/g, " ").slice(0, 120) || "risposta vuota"}`); }
   if (!r.ok || d.errore) throw new Error(d.errore || "Errore " + r.status);
-  cache[path] = { t: Date.now(), d };
+  cache[path] = { t: Date.now(), d }; tieniImg(d);
   if (path.startsWith("/api/giorno")) salvaLocale(path, d);
   return d;
 }
-const qs = () => "d=" + (typeof giorno === "number" ? etGiorno(giorno).ymd : giorno);
+const qs = () => "d=" + (typeof giorno === "number" ? etGiorno(giorno).ymd : giorno) + legaQ("&");
 // se i dati nuovi non arrivano si mostrano gli ultimi salvati (con l'avviso) e si riprova da soli
-const dati = async (force) => { const D = await datiBase(force); window.__D = D; return D; };
+const dati = async (force) => { const D = await datiBase(force); tieniImg(D); window.__D = D; return D; };
 const datiBase = async (force) => {
   if (force) delete cache["/api/giorno?" + qs()];
   if (!force) { // apertura veloce: ultimi dati salvati (se recenti e senza partite in corso), poi aggiornamento in sottofondo
@@ -70,8 +84,8 @@ const bannerErrore = (D) => D.erroreAgg ? `<div class="err" style="margin-bottom
 
 // ---------- pezzi grafici
 const T = (D, ab) => (D.squadre && D.squadre[ab]) || { n: ab, b: ab, c: "#4a5060" };
-const logo = (ab, s = 38) => { const a = esc(String(ab)); return `<img class="tl" style="width:${s}px;height:${s}px" loading="lazy" alt="" src="https://a.espncdn.com/i/teamlogos/nba/500/${a.toLowerCase()}.png" data-ab="${a}" onerror="this.outerHTML='<span class=tlf style=width:${s}px;height:${s}px;font-size:${Math.max(9, Math.round(s / 3.4))}px>'+this.dataset.ab.slice(0,3)+'</span>'">`; };
-const foto = (pid, s = 46) => pid ? `<img class="ph" style="width:${s}px;height:${s}px" loading="lazy" alt="" src="https://a.espncdn.com/i/headshots/nba/players/full/${esc(pid)}.png" onerror="this.style.visibility='hidden'">` : `<span class="ph" style="width:${s}px;height:${s}px;display:inline-block"></span>`;
+const logo = (ab, s = 38) => { const a = esc(String(ab)); return `<img class="tl" style="width:${s}px;height:${s}px" loading="lazy" alt="" src="${esc(IMGL[ab] || `https://a.espncdn.com/i/teamlogos/nba/500/${a.toLowerCase()}.png`)}" data-ab="${a}" onerror="this.outerHTML='<span class=tlf style=width:${s}px;height:${s}px;font-size:${Math.max(9, Math.round(s / 3.4))}px>'+sig(this.dataset.ab).slice(0,3)+'</span>'">`; };
+const foto = (pid, s = 46) => pid ? `<img class="ph" style="width:${s}px;height:${s}px" loading="lazy" alt="" src="${esc(IMGL[pid] || (legaDaId(pid) !== "NBA" ? "/icon-192.png" : `https://a.espncdn.com/i/headshots/nba/players/full/${pid}.png`))}" onerror="this.style.visibility='hidden'">` : `<span class="ph" style="width:${s}px;height:${s}px;display:inline-block"></span>`;
 function anello(p, col, size = 52) {
   const r = size / 2 - 5, L = 2 * Math.PI * r, c = size / 2;
   return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="#232836" stroke-width="6"/><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(L * p / 100).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 ${c} ${c})"/><text x="50%" y="50%" text-anchor="middle" dominant-baseline="central" fill="#f2f2f2" font-size="${size > 60 ? 18 : 13}" font-weight="600">${Math.round(p)}%</text></svg>`;

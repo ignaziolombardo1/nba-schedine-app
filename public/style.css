@@ -589,3 +589,17 @@ html.cmp .cons .cns .cmpd[hidden]{display:none}
 html.cmp .cons .cns .cmpd{margin-top:4px}
 html.cmp .cons .cns[data-cmpt]{cursor:pointer}
 html.cmp .cons .cns b{font-size:14px}
+
+/* v171: scelta del campionato e «vincente + giocatore» */
+.lgbar{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;margin:2px 0 10px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03)}
+.lgbar button{min-height:36px;border:0;border-radius:9px;background:transparent;color:var(--mut);font:600 14px Inter,sans-serif}
+.lgbar button.on{background:var(--or);color:#14100b}
+.cmbsq{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.cmbsq button{display:flex;align-items:center;gap:8px;min-height:52px;padding:6px 10px;border:1px solid var(--line);border-radius:12px;background:transparent;color:inherit;text-align:left;font:inherit}
+.cmbsq button.on{border-color:var(--or);background:rgba(255,138,42,.1)}
+.cmbr{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.cmbr .cq{text-align:right}.cmbr .cq b{font-size:24px;font-family:"Barlow Condensed",Inter,sans-serif;line-height:1}
+.cmbr .cst{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin-top:4px}
+.cmbr .cst button.pm{width:44px;height:40px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;font-size:20px}
+.cmbr .cst span{flex:1;text-align:center;font-weight:600}
+.cmbr .cst .btn{margin:0;width:auto;padding:0 14px;height:40px}

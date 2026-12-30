@@ -14,6 +14,16 @@ export const MERCATI = {
   Assist: { k: "ast", unita: "ass.", cv: 0.45, stdMin: 1.3, minimo: 4.5, scalini: [1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10.5, 11.5, 12.5] },
 };
 
+// ---- Parametri per campionato. NBA = i valori di sempre; Eurolega e Serie A tarate sui tabellini 2025-26 e 2026-27 (gare da 40 minuti, vedi CLAUDE.md v171)
+// sdG: variabilità reale di punti, rimbalzi e assist = a + b * stima; oltre: le stime alte vengono riportate verso il basso (i dati mostrano che erano troppo ottimiste)
+export const PAR_NBA = { id: "NBA", campo: HOME_ADV, pend: 1, b2b: B2B_PUNTI, minMin: MIN_MINUTI, std: STD, tempo: 12, sqDa: 84.5, totDa: 190.5, blow: 26, panca: [24, 28], fermo: true, minimo: null, live: { Punti: 9.5, Rimbalzi: 3.5, Assist: 2.5 } };
+const EUROPA = { b2b: 0.8, minMin: 15, tempo: 10, sqDa: 56.5, totDa: 126.5, blow: 22, panca: [18, 21], fermo: false, minimo: { Punti: 7.5, Rimbalzi: 3.5, Assist: 2.5 }, live: { Punti: 7.5, Rimbalzi: 2.5, Assist: 1.5 }, sdG: { Punti: [3.7, 0.19], Rimbalzi: [1.25, 0.24], Assist: [0.95, 0.29] }, oltre: { Punti: [11, 0.7], Rimbalzi: [5, 0.7], Assist: [4.5, 0.8] }, taglio: { Punti: 0.95, Rimbalzi: 0.92, Assist: 0.95 } };
+export const PAR_LEGHE = {
+  EL: { ...EUROPA, id: "EL", campo: 3.4, pend: 1.25, std: { Totale: 18.8, Spread: 12.3, Squadra: 11.4 } },
+  LBA: { ...EUROPA, id: "LBA", campo: 3.1, pend: 1.05, std: { Totale: 17.8, Spread: 11.2, Squadra: 10.6 } },
+};
+
+const SCALINI_EU = { Punti: [5.5, 7.5, 8.5, 10.5, 11.5, 13.5, 15.5, 16.5, 18.5], Rimbalzi: [1.5], Assist: [0.5] };
 function erf(x) {
   const s = x < 0 ? -1 : 1; x = Math.abs(x);
   const t = 1 / (1 + 0.3275911 * x);
@@ -21,7 +31,7 @@ function erf(x) {
   return s * y;
 }
 export const phi = (x) => 0.5 * (1 + erf(x / Math.SQRT2));
-export const stdGiocatore = (val, minuti, m) => { const sd = Math.max(val * MERCATI[m].cv * (1 + 0.02 * Math.max(0, 34 - minuti)), MERCATI[m].stdMin); return Math.sqrt(sd * sd + (0.10 * val) ** 2); }; // + incertezza sulla media stessa (ruolo, minuti, serate)
+export const stdGiocatore = (val, minuti, m, P = PAR_NBA) => { if (P.sdG) return P.sdG[m][0] + P.sdG[m][1] * val; const sd = Math.max(val * MERCATI[m].cv * (1 + 0.02 * Math.max(0, 34 - minuti)), MERCATI[m].stdMin); return Math.sqrt(sd * sd + (0.10 * val) ** 2); }; // + incertezza sulla media stessa (ruolo, minuti, serate)
 // unisce la probabilità del modello con quante volte il giocatore ha davvero superato la linea nelle ultime partite
 export const mescolaEmp = (pm, arr, t, k = K_EMP) => { if (!arr || arr.length < 5) return { p: pm, h: null, n: 0 }; const l = arr.slice(0, 10), h = l.filter((x) => x > t).length; return { p: (h + k * pm) / (l.length + k), h, n: l.length }; };
 export const probOver = (val, soglia, sd) => 1 - phi((soglia - val) / sd);
@@ -42,11 +52,12 @@ export function combina(muMod, sd, q) {
   return { mu, mk: { linea: q.linea, n: q.n || 1, libri: q.libri || [], pMk: q.pOver, pMod: 1 - phi((q.linea - muMod) / sd), pFin: 1 - phi((q.linea - mu) / sd), muMod, muMk, diff, div: Math.abs(diff) > 0.75 ? "alta" : Math.abs(diff) > 0.4 ? "media" : "bassa" } };
 }
 
-export function proiettaPartita(casa, trasf, teams, b2b = [], quote = null) {
-  const T = teams, pace = 100;
-  const offCasa = (T[casa].pf + T[trasf].pa) / 2, offTr = (T[trasf].pf + T[casa].pa) / 2;
-  let ptCasa = offCasa * pace / 100 + HOME_ADV / 2 - (b2b.includes(casa) ? B2B_PUNTI : 0);
-  let ptTr = offTr * pace / 100 - HOME_ADV / 2 - (b2b.includes(trasf) ? B2B_PUNTI : 0);
+export function proiettaPartita(casa, trasf, teams, b2b = [], quote = null, P = PAR_NBA) {
+  const T = teams, pace = 100, STD = P.std;
+  let offCasa = (T[casa].pf + T[trasf].pa) / 2, offTr = (T[trasf].pf + T[casa].pa) / 2;
+  if (P.pend !== 1) { const m = (offCasa + offTr) / 2, d = (offCasa - offTr) / 2 * P.pend; offCasa = m + d; offTr = m - d; }
+  let ptCasa = offCasa * pace / 100 + P.campo / 2 - (b2b.includes(casa) ? P.b2b : 0);
+  let ptTr = offTr * pace / 100 - P.campo / 2 - (b2b.includes(trasf) ? P.b2b : 0);
   const out = { ptCasa, ptTr, totale: ptCasa + ptTr, margine: ptCasa - ptTr };
   if (!quote) return out;
   // totale: linea del bookmaker; spread: linea della squadra di casa (negativa se favorita) -> margine = -linea
@@ -60,18 +71,18 @@ export function proiettaPartita(casa, trasf, teams, b2b = [], quote = null) {
 // Minuti attesi: nelle partite molto sbilanciate i titolari giocano meno (circa -0.8% ogni punto oltre 8 di margine, max -8%)
 export const fattoreMinuti = (margine) => { const m = Math.abs(margine); return m >= 8 ? 1 - Math.min(0.08, 0.008 * (m - 8)) : 1; };
 
-export function proiettaGiocatori(sig, avv, teams, players, infortuni = {}, forma = {}, margine = 0, props = null) {
+export function proiettaGiocatori(sig, avv, teams, players, infortuni = {}, forma = {}, margine = 0, props = null, P = PAR_NBA) {
   const lega = Object.values(teams).reduce((a, t) => a + t.pa, 0) / Object.keys(teams).length;
   const fDif = teams[avv].pa / lega;
   const media = (a) => a.reduce((x, y) => x + y, 0) / a.length;
   // assenti (out) della squadra: una parte dei loro punti, rimbalzi e assist passa ai compagni, in proporzione al loro peso
   const stOut = (p) => (infortuni[p.nome.trim().toLowerCase()] || {}).stato === "out";
-  const sqPl = players.filter((p) => p.sq === sig && p.min >= MIN_MINUTI);
+  const sqPl = players.filter((p) => p.sq === sig && p.min >= P.minMin);
   const usciti = sqPl.filter(stOut), sani = sqPl.filter((p) => !stOut(p));
   const persi = { pts: usciti.reduce((a, p) => a + p.pts, 0), reb: usciti.reduce((a, p) => a + p.reb, 0), ast: usciti.reduce((a, p) => a + p.ast, 0) };
   const somma = { pts: sani.reduce((a, p) => a + p.pts, 0) || 1, reb: sani.reduce((a, p) => a + p.reb, 0) || 1, ast: sani.reduce((a, p) => a + p.ast, 0) || 1 };
   return players
-    .filter((p) => p.sq === sig && p.min >= MIN_MINUTI && (infortuni[p.nome.trim().toLowerCase()] || {}).stato !== "out")
+    .filter((p) => p.sq === sig && p.min >= P.minMin && (infortuni[p.nome.trim().toLowerCase()] || {}).stato !== "out")
     .map((p) => {
       const inf = (infortuni[p.nome.trim().toLowerCase()] || {}).stato || "";
       const pg = inf === "dubbio" ? (infortuni[p.nome.trim().toLowerCase()].grado ?? 0.5) : 1; // probabilità che scenda in campo
@@ -81,28 +92,31 @@ export function proiettaGiocatori(sig, avv, teams, players, infortuni = {}, form
       const dl = ok && f.par && f.par[0] && f.par[0].d ? Date.parse(f.par[0].d) : NaN, stop = Number.isFinite(dl) ? (Date.now() - dl) / 86400000 : 0;
       const rdN = [];
       let rd = RISCHIO_DNP;
-      if (stop > 12) { rd *= 0.6; rdN.push(`non gioca da ${Math.round(stop)} giorni (rientro non confermato)`); } else if (stop > 7) { rd *= 0.8; rdN.push(`ultima partita ${Math.round(stop)} giorni fa (possibile rientro o assenza)`); }
+      if (!P.fermo) { /* le assenze si leggono dalle partite saltate (leghe.js) */ } else if (stop > 12) { rd *= 0.6; rdN.push(`non gioca da ${Math.round(stop)} giorni (rientro non confermato)`); } else if (stop > 7) { rd *= 0.8; rdN.push(`ultima partita ${Math.round(stop)} giorni fa (possibile rientro o assenza)`); }
       if (l10 && l10.min < 0.75 * p.min) { rd *= 0.9; rdN.push(`minuti in calo (${Math.round(l10.min)} nelle ultime partite contro ${Math.round(p.min)} di stagione)`); }
-      if (p.min < 24) { rd *= 0.92; rdN.push("giocatore di panchina: minuti non garantiti"); } else if (p.min < 28) rd *= 0.96;
+      if (p.min < P.panca[0]) { rd *= 0.92; rdN.push("giocatore di panchina: minuti non garantiti"); } else if (p.min < P.panca[1]) rd *= 0.96;
       // minuti attesi: mix tra ultime 10 e stagione, ridotti se la partita rischia di essere decisa presto
       const min0 = l10 && l10.min > 0 ? 0.5 * l10.min + 0.5 * p.min : p.min;
       const blow = Math.max(0, Math.abs(margine) - 8);
-      const minAtt = p.min >= 26 ? min0 * (1 - Math.min(0.10, 0.008 * blow)) : min0;
+      const minAtt = p.min >= P.blow ? min0 * (1 - Math.min(0.10, 0.008 * blow)) : min0;
       const tasso = (v10, vSt) => (l10 ? PESO_FORMA * (v10 / Math.max(l10.min, 1)) + (1 - PESO_FORMA) * (vSt / p.min) : vSt / p.min);
       const val = { Punti: tasso(l10 && l10.pts, p.pts) * minAtt * fDif, Rimbalzi: tasso(l10 && l10.reb, p.reb) * minAtt, Assist: tasso(l10 && l10.ast, p.ast) * minAtt };
+      if (P.oltre) for (const m of Object.keys(val)) { const [da, k] = P.oltre[m]; if (val[m] > da) val[m] = da + (val[m] - da) * k; }
       // più la forma recente già riflette l'assenza, meno si aggiunge
       const rid = l10 ? 0.25 : 0.45, bo = (k) => (usciti.length ? Math.min(0.2 * p[k], rid * persi[k] * p[k] / somma[k]) : 0);
       const boost = { pts: bo("pts"), reb: bo("reb"), ast: bo("ast") };
       val.Punti += boost.pts; val.Rimbalzi += boost.reb; val.Assist += boost.ast;
       const o = { nome: p.nome, pid: p.pid, nr: p.nr || null, sq: sig, min: r1(minAtt), minBase: r1(min0), dif: r1((fDif - 1) * 100), assenze: usciti.length ? usciti.slice(0, 3).map((u) => u.nome) : null, boost: usciti.length ? { pts: r1(boost.pts), reb: r1(boost.reb), ast: r1(boost.ast) } : null, inf, forma: r1(l10 ? l10.pts : p.pts), stagione: r1(p.pts), gp: p.gp ?? null, gs: p.gs ?? null, conForma: !!l10,
         ult: ok ? { pts: [...f.pts].reverse(), reb: [...f.reb].reverse(), ast: [...f.ast].reverse() } : null };
+      const rdBase = rd;
       for (const [m, c] of Object.entries(MERCATI)) {
+        const rd = P.taglio ? rdBase * P.taglio[m] : rdBase;
         const q = props && props[`${normNome(p.nome)}|${c.k}`];
-        const cb = q ? combina(val[m], stdGiocatore(val[m], minAtt, m), q) : null;
+        const cb = q ? combina(val[m], stdGiocatore(val[m], minAtt, m, P), q) : null;
         const v = r1(cb && cb.mk ? cb.mu : val[m]);
-        const sd = stdGiocatore(v, minAtt, m);
+        const sd = stdGiocatore(v, minAtt, m, P);
         const arrE = f && f[c.k], kE = cb && cb.mk ? 2 * K_EMP : K_EMP;
-        const lad = c.scalini.map((t) => { const e = mescolaEmp(probOver(v, t, sd), arrE, t, kE); return { t, p: e.p, h: e.h, n: e.n }; }).filter((x) => x.p >= 0.2 && x.p <= 0.97);
+        const lad = (P.minimo ? c.scalini.concat(SCALINI_EU[m]).sort((a, b) => a - b) : c.scalini).map((t) => { const e = mescolaEmp(probOver(v, t, sd), arrE, t, kE); return { t, p: e.p, h: e.h, n: e.n }; }).filter((x) => x.p >= 0.2 && x.p <= 0.97);
         const buone = lad.filter((x) => x.p * pg * rd >= PROB_GIOC), buone70 = lad.filter((x) => x.p * pg * rd >= PROB_MIN);
         o[c.k] = { v, vModello: r1(val[m]), mk: cb && cb.mk ? { ...cb.mk, pFin: probOver(v, cb.mk.linea, sd) } : null, sd: r1(sd * 100) / 100, media: r1(m === "Punti" ? p.pts : m === "Rimbalzi" ? p.reb : p.ast), lad: lad.map((x) => [x.t, Math.round(x.p * 1000) / 1000]),
                    rec: buone.length ? Math.max(...buone.map((x) => x.t)) : null, pg, rd, rdN, rec70: buone70.length ? Math.max(...buone70.map((x) => x.t)) : null, pRec70: buone70.length ? buone70.reduce((a, x) => (x.t > a.t ? x : a)).p : null,
@@ -122,7 +136,8 @@ function dettaglio(p, c, o, pr) {
     ass: p.assenze, boost: p.boost ? p.boost[c.k] : null, vm: o.vModello, mk: o.mk ? { linea: o.mk.linea, pMk: o.mk.pMk } : null,
     emp: o.emp, sd: o.sd, lad: i >= 0 ? o.lad.slice(Math.max(0, i - 1), i + 4) : o.lad.slice(0, 5), pf: Math.round(pr * 1000) / 1000, sg: PROB_GIOC };
 }
-export function consigli(partite) {
+export function consigli(partite, P = PAR_NBA) {
+  const STD = P.std;
   // partite: [{id, casa, trasf, r, giocatori}] -> lista di giocate ordinate per probabilità
   const out = [];
   for (const g of partite) {
@@ -132,12 +147,12 @@ export function consigli(partite) {
     if (pw >= 0.60) out.push({ ...base, id: `win_${g.id}`, tipo: "Vincente", squadra: fav, testo: `${nome(fav, true)} vince`, stima: `+${Math.abs(r.margine).toFixed(1)}`, prob: pw,
       motivo: `Margine stimato di ${Math.abs(r.margine).toFixed(1)} punti a favore di ${nome(fav, true)}: probabilità di vittoria circa ${Math.round(pw * 100)}%.` });
     for (const [sq, pt] of [[casa, r.ptCasa], [trasf, r.ptTr]]) {
-      const buoni = Array.from({ length: 26 }, (_, i) => 84.5 + 2 * i).filter((x) => 1 - phi((x - pt) / STD.Squadra) >= PROB_MIN);
+      const buoni = Array.from({ length: 26 }, (_, i) => P.sqDa + 2 * i).filter((x) => 1 - phi((x - pt) / STD.Squadra) >= PROB_MIN);
       if (buoni.length) { const x = Math.max(...buoni), pr = 1 - phi((x - pt) / STD.Squadra);
         out.push({ ...base, id: `sq_${g.id}_${sq}`, tipo: "Squadra", squadra: sq, testo: `${nome(sq, true)} over ${x} punti`, stima: pt.toFixed(1), prob: pr,
           motivo: `Stima ${pt.toFixed(1)} punti per ${nome(sq, true)}: la probabilità di superare ${x} è circa ${Math.round(pr * 100)}%. Il bookmaker di solito parte da circa ${mezzo(pt)} (qui ${Math.round((1 - phi((mezzo(pt) - pt) / STD.Squadra)) * 100)}%): ${x} è una linea più bassa, più sicura ma pagata meno.` }); }
     }
-    const scal = Array.from({ length: 36 }, (_, i) => 190.5 + 2 * i);
+    const scal = Array.from({ length: 36 }, (_, i) => P.totDa + 2 * i);
     const ov = scal.filter((x) => 1 - phi((x - r.totale) / STD.Totale) >= PROB_MIN);
     if (ov.length) { const x = Math.max(...ov), pr = 1 - phi((x - r.totale) / STD.Totale);
       out.push({ ...base, id: `tov_${g.id}`, tipo: "Totale", squadra: null, testo: `Totale over ${x}`, stima: r.totale.toFixed(1), prob: pr,
@@ -151,7 +166,7 @@ export function consigli(partite) {
       for (const [m, c] of Object.entries(MERCATI)) {
         for (const p of [...ds].sort((a, b) => b[c.k].v - a[c.k].v).slice(0, 8)) {
           const o = p[c.k];
-          if (o.rec === null || o.rec < c.minimo) continue;
+          if (o.rec === null || o.rec < (P.minimo ? P.minimo[m] : c.minimo)) continue;
           const pg = o.pg ?? 1, rd = o.rd ?? RISCHIO_DNP, pr = (o.pRec ?? probOver(o.v, o.rec, o.sd)) * pg * rd, mk = o.mk;
           const motivo = mk
             ? `Bookmaker: linea ${mk.linea}, over ${Math.round(mk.pMk * 100)}% (${mk.n} ${mk.n === 1 ? "libro" : "libri"}). Il nostro modello da solo stimava ${o.vModello.toFixed(1)} ${c.unita}; unito al mercato la stima è ${o.v.toFixed(1)} e la probabilità di superare ${o.rec} è circa ${Math.round(pr * 100)}%.`
@@ -191,16 +206,17 @@ export function valuta(x, g, box) {
 }
 
 // ---------- LIVE
-export function frazioneGara(periodo, orologio) {
+export function frazioneGara(periodo, orologio, tempo = 12) {
   const m = /^(\d+):(\d+)/.exec(orologio || "") || /^(\d+)(?:\.\d+)?$/.exec(orologio || "");
   let rem = 0;
   if (m) rem = m[2] !== undefined && /:/.test(orologio) ? parseInt(m[1]) + parseInt(m[2]) / 60 : parseFloat(orologio);
-  const rimasto = periodo <= 4 ? (4 - periodo) * 12 + rem : rem;
-  return Math.max(0, Math.min(0.995, 1 - rimasto / 48));
+  const rimasto = periodo <= 4 ? (4 - periodo) * tempo + rem : rem;
+  return Math.max(0, Math.min(0.995, 1 - rimasto / (4 * tempo)));
 }
 
 // Probabilità aggiornata di una giocata a partita in corso. gara: {casa,trasf,ptCasa,ptTr,r,f,finita}; box: boxscore live
-export function probLive(x, gara, box, giocatori) {
+export function probLive(x, gara, box, giocatori, P = PAR_NBA) {
+  const STD = P.std;
   const { casa, trasf, ptCasa, ptTr, r, f, finita } = gara, rest = Math.max(0, 1 - f);
   const sdR = (sd) => Math.max(sd * Math.sqrt(rest), finita ? 0.01 : 0.6);
   const m = /(over|under) (\d+(?:\.\d+)?)/.exec(x.testo);
@@ -235,7 +251,8 @@ export function stimaTotale(cur, f, preTot) {
 }
 
 // Segnali nati durante la partita: soglie con probabilità >= 70% in base a punteggio, tempo e minuti giocati
-export function segnaliLive(gara, box, giocatori) {
+export function segnaliLive(gara, box, giocatori, P = PAR_NBA) {
+  const STD = P.std;
   const { casa, trasf, ptCasa, ptTr, r, f } = gara, rest = Math.max(0, 1 - f), out = [];
   if (rest < 0.03) return out;
   const part = `${nome(casa, true)} - ${nome(trasf, true)}`, MIN_P = 0.70;
@@ -246,7 +263,7 @@ export function segnaliLive(gara, box, giocatori) {
   if (un.length) { const T = Math.min(...un); out.push({ tipo: "Totale", testo: `Totale under ${T}`, adesso: `${cur} ora`, stima: exp.toFixed(0), prob: phi((T - exp) / sd), motivo: `Con ${cur} punti e il ${Math.round(f * 100)}% giocato, la stima finale è ${exp.toFixed(0)}.` }); }
   const media = ptCasa - ptTr + r.margine * rest, pc = phi(media / Math.max(STD.Spread * Math.sqrt(rest), 0.6));
   if (Math.max(pc, 1 - pc) >= 0.75) { const sq = pc >= 0.5 ? casa : trasf; out.push({ tipo: "Vincente", testo: `${nome(sq, true)} vince`, adesso: `${ptCasa}-${ptTr}`, stima: `${media >= 0 ? "+" : ""}${media.toFixed(0)}`, prob: Math.max(pc, 1 - pc), motivo: `Margine atteso a fine partita di circa ${Math.abs(media).toFixed(0)} punti.` }); }
-  const minimi = { Punti: 9.5, Rimbalzi: 3.5, Assist: 2.5 };
+  const minimi = P.live;
   for (const pl of giocatori) {
     const b = (box || {})[pl.nome.trim().toLowerCase()];
     if (!b || !b.min || b.min < 4) continue;

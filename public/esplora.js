@@ -43,7 +43,7 @@ async function vistaCalendario() {
   for (const g of C.giorni) {
     h += `<h2 class="sez" style="text-transform:capitalize">${esc(etichettaGiorno(g.ymd))}</h2>` + g.partite.map((x) => {
       const mid = x.stato === "pre" ? esc(String(x.ora).slice(-5)) : `${x.ptCasa ?? 0} - ${x.ptTr ?? 0}`;
-      return `<div class="card riga" style="padding:9px 12px"><a class="lg" href="#/squadra/${esc(x.casa)}" style="color:inherit">${logo(x.casa, 26)}<b>${esc(x.casa)}${pm.has(x.casa) ? " ★" : ""}</b></a><b style="font-size:17px;color:${x.stato === "in" ? RD : "inherit"}">${mid}${x.stato === "in" ? ' <span class="s" style="color:' + RD + '">live</span>' : ""}</b><a class="lg" href="#/squadra/${esc(x.trasf)}" style="color:inherit"><b>${esc(x.trasf)}${pm.has(x.trasf) ? " ★" : ""}</b>${logo(x.trasf, 26)}</a></div>`;
+      return `<div class="card riga" style="padding:9px 12px"><a class="lg" href="#/squadra/${esc(x.casa)}" style="color:inherit">${logo(x.casa, 26)}<b>${esc(sig(x.casa))}${pm.has(x.casa) ? " ★" : ""}</b></a><b style="font-size:17px;color:${x.stato === "in" ? RD : "inherit"}">${mid}${x.stato === "in" ? ' <span class="s" style="color:' + RD + '">live</span>' : ""}</b><a class="lg" href="#/squadra/${esc(x.trasf)}" style="color:inherit"><b>${esc(sig(x.trasf))}${pm.has(x.trasf) ? " ★" : ""}</b>${logo(x.trasf, 26)}</a></div>`;
     }).join("");
   }
   h += `<button class="btn" id="icsBtn"><i class="ti ti-calendar-plus"></i> Aggiungi al calendario del telefono le partite delle mie squadre</button>`;
@@ -69,17 +69,17 @@ async function vistaSquadra(ab) {
   if (S.giocatori.length) h += `<h2>Giocatori</h2><div class="card">` + S.giocatori.map((x, i) => `<a class="riga rg" href="#/giocatore/${esc(x.pid)}" style="color:inherit${i ? "" : ";border-top:0"}"><div class="lg">${foto(x.pid, 30)}<div style="min-width:0"><b>${esc(x.nome)}</b>${x.inf ? ` <span class="pill" style="color:${x.inf.stato === "out" ? RD : AM}">${x.inf.stato === "out" ? "Fuori" : "Dubbio"}</span>` : ""}<div class="s">${Math.round(x.min)} minuti</div></div></div><span class="s" style="text-align:right"><b style="color:var(--txt)">${x.pts.toFixed(1)}</b> pt · ${x.reb.toFixed(1)} rb · ${x.ast.toFixed(1)} as</span></a>`).join("") + `<div class="cap" style="margin:8px 0 0">Medie della stagione per partita.</div></div>`;
   h += `<h2>Ultime notizie</h2><div id="sqNews"><div class="skel"></div></div>`;
   APP.innerHTML = h;
-  try { const R = await api("/api/news?s=" + encodeURIComponent(ab), 300000); const el = document.getElementById("sqNews"); if (el) el.innerHTML = R.news.length ? R.news.slice(0, 8).map(cardNews).join("") + `<a class="chipbtn" href="#/news/${esc(ab)}" style="display:inline-block;margin-top:6px">Tutte le notizie</a><div class="cap">Titoli tradotti in automatico; l'articolo si apre in inglese.</div>` : `<div class="vuoto">Nessuna notizia al momento.</div>`; } catch { const el = document.getElementById("sqNews"); if (el) el.innerHTML = `<div class="vuoto">Notizie non disponibili ora.</div>`; }
+  try { const R = await api("/api/news?s=" + encodeURIComponent(ab), 300000); const el = document.getElementById("sqNews"); if (el) el.innerHTML = R.news.length ? R.news.slice(0, 8).map(cardNews).join("") + `<a class="chipbtn" href="#/news/${esc(sig(ab))}" style="display:inline-block;margin-top:6px">Tutte le notizie</a><div class="cap">Titoli tradotti in automatico; l'articolo si apre in inglese.</div>` : `<div class="vuoto">Nessuna notizia al momento.</div>`; } catch { const el = document.getElementById("sqNews"); if (el) el.innerHTML = `<div class="vuoto">Notizie non disponibili ora.</div>`; }
 }
 
 async function vistaCerca() {
   const top = topBar() + segEsplora("g");
-  const P = pref(), riga = (x) => `<a class="card riga" href="#/giocatore/${esc(x.pid)}" style="padding:8px 12px;color:inherit"><div class="lg">${foto(x.pid, 34)}<div style="min-width:0"><b>${esc(x.nome)}</b><div class="s">${logo(x.sq, 14)} ${esc(x.sq)}</div></div></div>${x.pts != null ? `<span class="s" style="text-align:right"><b style="color:var(--txt)">${x.pts.toFixed(1)}</b> pt · ${x.reb.toFixed(1)} rb · ${x.ast.toFixed(1)} as</span>` : ""}</a>`;
+  const P = pref(), riga = (x) => `<a class="card riga" href="#/giocatore/${esc(x.pid)}" style="padding:8px 12px;color:inherit"><div class="lg">${foto(x.pid, 34)}<div style="min-width:0"><b>${esc(x.nome)}</b><div class="s">${logo(x.sq, 14)} ${esc(sig(x.sq))}</div></div></div>${x.pts != null ? `<span class="s" style="text-align:right"><b style="color:var(--txt)">${x.pts.toFixed(1)}</b> pt · ${x.reb.toFixed(1)} rb · ${x.ast.toFixed(1)} as</span>` : ""}</a>`;
   APP.innerHTML = top + `<input class="linea" id="cercaQ" placeholder="Cerca un giocatore (es. Tatum)" autocomplete="off" style="margin-top:0"><div id="cercaR">${P.pl.length ? `<h2>I tuoi giocatori ★</h2>` + P.pl.map((x) => riga({ pid: x.pid, nome: x.nome, sq: x.sq })).join("") : `<div class="cap">Scrivi almeno due lettere. Aprendo un giocatore vedi medie e ultime partite, anche nei giorni senza partite. Con la ★ lo segui e ricevi gli avvisi.</div>`}</div>`;
   let t = null, n = 0;
   $("#cercaQ").oninput = (e) => { clearTimeout(t); const q = e.target.value.trim(), mio = ++n;
     t = setTimeout(async () => { const R = $("#cercaR"); if (q.length < 2) { return; } R.innerHTML = `<div class="skel"></div>`;
-      try { const d = await api("/api/cerca?q=" + encodeURIComponent(q), 600000); if (mio !== n) return; R.innerHTML = d.giocatori.length ? d.giocatori.map(riga).join("") : `<div class="vuoto">Nessun giocatore trovato.</div>`; } catch (er) { if (mio === n) R.innerHTML = errBox(er); } }, 300); };
+      try { const d = await api("/api/cerca?q=" + encodeURIComponent(q) + legaQ("&"), 600000); if (mio !== n) return; R.innerHTML = d.giocatori.length ? d.giocatori.map(riga).join("") : `<div class="vuoto">Nessun giocatore trovato.</div>`; } catch (er) { if (mio === n) R.innerHTML = errBox(er); } }, 300); };
 }
 
 
@@ -115,7 +115,7 @@ async function vistaStasera() {
   h += `<h2 class="sez">${pre.length ? "Da giocare" : "Nessuna partita da giocare"}</h2>`;
   for (const p of pre) {
     const mie = D.picks.filter((x) => x.g === p.id).sort((a, b) => b.prob - a.prob)[0], out = (p.inf || []).filter((i) => i.stato === "out"), dub = (p.inf || []).filter((i) => i.stato !== "out");
-    h += `<a class="card" href="#/partita/${p.id}" style="display:block;color:inherit"><div class="riga"><div class="lg">${logo(p.casa, 28)}<b>${esc(p.casa)}</b></div><div style="text-align:center"><b style="font-size:17px">${esc(String(p.ora).slice(-5))}</b><div class="s">stimati ${p.r ? p.r.ptCasa.toFixed(0) + "-" + p.r.ptTr.toFixed(0) : "–"}</div></div><div class="lg"><b>${esc(p.trasf)}</b>${logo(p.trasf, 28)}</div></div>` +
+    h += `<a class="card" href="#/partita/${p.id}" style="display:block;color:inherit"><div class="riga"><div class="lg">${logo(p.casa, 28)}<b>${esc(sig(p.casa))}</b></div><div style="text-align:center"><b style="font-size:17px">${esc(String(p.ora).slice(-5))}</b><div class="s">stimati ${p.r ? p.r.ptCasa.toFixed(0) + "-" + p.r.ptTr.toFixed(0) : "–"}</div></div><div class="lg"><b>${esc(sig(p.trasf))}</b>${logo(p.trasf, 28)}</div></div>` +
       (mie ? `<div class="riga" style="margin-top:8px"><span class="s">Migliore: <b style="color:var(--txt)">${esc(mie.testo)}</b></span><b style="color:${colProb(mie.prob)}">${pct(mie.prob)}</b></div>` : "") +
       (out.length ? `<div class="s" style="margin-top:4px;color:${RD}">Fuori: ${out.map((i) => esc(i.nome) + " (" + esc(T(D, i.sq).b) + ")").join(", ")}</div>` : "") +
       (dub.length ? `<div class="s" style="margin-top:2px;color:${AM}">In dubbio: ${dub.map((i) => esc(i.nome)).join(", ")}</div>` : "") + `</a>`;
@@ -133,8 +133,8 @@ async function vistaNews(ab) {
   const mie = pref().sq; let R;
   try { R = await api("/api/news" + (ab ? "?s=" + encodeURIComponent(ab) : ""), 300000); } catch (e) { APP.innerHTML = top + errBox(e); return; }
   let h = top;
-  if (ab) h += `<div class="lg" style="margin:6px 0 4px">${logo(ab, 40)}<h2 style="margin:0;font-size:22px">Notizie ${esc(ab)}</h2></div><a class="chipbtn" href="#/squadra/${esc(ab)}" style="display:inline-block;margin-bottom:6px">Pagina della squadra</a>`;
-  else if (mie.length) h += `<div class="tabs" style="flex-wrap:wrap"><a class="chipbtn on" href="#/news">Tutte</a>${mie.map((s) => `<a class="chipbtn" href="#/news/${esc(s)}">${logo(s, 16)} ${esc(s)}</a>`).join("")}</div>`;
+  if (ab) h += `<div class="lg" style="margin:6px 0 4px">${logo(ab, 40)}<h2 style="margin:0;font-size:22px">Notizie ${esc(sig(ab))}</h2></div><a class="chipbtn" href="#/squadra/${esc(ab)}" style="display:inline-block;margin-bottom:6px">Pagina della squadra</a>`;
+  else if (mie.length) h += `<div class="tabs" style="flex-wrap:wrap"><a class="chipbtn on" href="#/news">Tutte</a>${mie.map((s) => `<a class="chipbtn" href="#/news/${esc(sig(s))}">${logo(s, 16)} ${esc(sig(s))}</a>`).join("")}</div>`;
   if (!R.news.length) h += `<div class="vuoto">Nessuna notizia al momento.</div>`;
   h += R.news.map(cardNews).join("");
   h += `<div class="cap">Notizie di ESPN. Il titolo è tradotto in automatico dall'inglese (sotto, quello originale): toccando una notizia si apre l'articolo, in inglese.</div>`;
@@ -146,7 +146,7 @@ async function vistaNews(ab) {
 function ultime5(S) {
   const L = (S && S.par) || []; if (!L.length) return `<h2>Ultime 5 partite</h2><div class="vuoto">Non ho ancora le ultime partite di questo giocatore.</div>`;
   const dt = (d) => (d && d.length >= 10 ? d.slice(8, 10) + "/" + d.slice(5, 7) : "");
-  return `<h2>Ultime ${L.length} partite</h2><div class="card" style="padding:4px 12px"><div class="riga s" style="padding:6px 0"><span style="flex:1">Partita</span><span style="width:40px;text-align:right">PT</span><span style="width:36px;text-align:right">RB</span><span style="width:36px;text-align:right">AS</span></div>` + L.map((g) => `<div class="riga rg" style="align-items:center"><div style="flex:1;min-width:0"><div class="lg" style="gap:6px">${g.a ? logo(g.a, 20) : ""}<b>${g.f ? "@" : "vs"} ${esc(g.a || "?")}</b>${g.r ? `<span style="color:${g.r === "W" ? GR : RD};font-weight:700">${g.r === "W" ? "V" : "S"}</span>` : ""}</div><div class="s">${dt(g.d)}${g.sc ? " · " + esc(g.sc) : ""} · ${Math.round(g.mn || 0)}'</div></div><b style="width:40px;text-align:right">${g.pt ?? "–"}</b><span style="width:36px;text-align:right">${g.rb ?? "–"}</span><span style="width:36px;text-align:right">${g.as ?? "–"}</span></div>`).join("") + `</div>`;
+  return `<h2>Ultime ${L.length} partite</h2><div class="card" style="padding:4px 12px"><div class="riga s" style="padding:6px 0"><span style="flex:1">Partita</span><span style="width:40px;text-align:right">PT</span><span style="width:36px;text-align:right">RB</span><span style="width:36px;text-align:right">AS</span></div>` + L.map((g) => `<div class="riga rg" style="align-items:center"><div style="flex:1;min-width:0"><div class="lg" style="gap:6px">${g.a ? logo(g.a, 20) : ""}<b>${g.f ? "@" : "vs"} ${esc(sig(g.a || "?"))}</b>${g.r ? `<span style="color:${g.r === "W" ? GR : RD};font-weight:700">${g.r === "W" ? "V" : "S"}</span>` : ""}</div><div class="s">${dt(g.d)}${g.sc ? " · " + esc(g.sc) : ""} · ${Math.round(g.mn || 0)}'</div></div><b style="width:40px;text-align:right">${g.pt ?? "–"}</b><span style="width:36px;text-align:right">${g.rb ?? "–"}</span><span style="width:36px;text-align:right">${g.as ?? "–"}</span></div>`).join("") + `</div>`;
 }
 async function schedaGiocatoreLibero(pid, back) {
   let S; try { S = await api("/api/giocatore?pid=" + encodeURIComponent(pid), 600000); } catch (e) { APP.innerHTML = back + errBox(e); return; }

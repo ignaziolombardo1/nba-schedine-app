@@ -1,6 +1,7 @@
 import { info, nome, SQUADRE } from "./squadre.js";
 import { proiettaPartita, proiettaGiocatori, consigli, proposte, proposteQuota, valuta, phi, STD, frazioneGara, probLive, segnaliLive } from "./modello.js";
 import { aggiornaQuote, chiaveGara } from "./quote.js";
+import { LEGHE, legaDaId, legaDaSigla, apiGiornoLega, apiLiveLega, apiEsitiLega, esitoLega, tabellinoLega, quintettiLega, ultimeLega, testaLega, squadraLega, giocatoreLega, cercaLega, diagLega } from "./leghe.js";
 import { romaYMD, caricaGiorno, caricaStatistiche, caricaInfortuni, caricaBoxscore, caricaCronaca, caricaUltime, caricaEsitoPartita, caricaQuintetti, caricaAtleta, testaATesta, caricaGamelog, dataUS, get, caricaClassifica, caricaCalendarioSquadra, caricaCalendario, caricaListaInfortuni, caricaNews } from "./espn.js";
 
 const arr = (k, v) => (typeof v === "number" && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v);
@@ -566,6 +567,7 @@ async function apiDiag(env) {
   let gg = null, stat = null;
   await prova("Partite di oggi (ESPN)", async () => { gg = await caricaGiorno(0); return `${gg.partite.length} partite, ${gg.ieri.length} finite ieri, ${Object.keys(gg.linee).length} linee`; });
   await prova("Statistiche squadre e giocatori", async () => { stat = await caricaStatistiche(); return stat.diag.join(" · "); });
+  for (const l of LEGHE) await prova(l === "EL" ? "Eurolega (dati e diretta)" : "Serie A di basket (dati e diretta)", () => diagLega(l));
   await prova("Titolarità dei giocatori (partite da titolare)", async () => { const n = stat.players.filter((q) => q.gs != null && q.gp != null).length; if (!n) throw new Error("ESPN non fornisce le partite da titolare: il quintetto stimato usa i minuti"); return `${n} giocatori con partite da titolare, es. ${stat.players.find((q) => q.gs != null).nome}: ${stat.players.find((q) => q.gs != null).gs}/${stat.players.find((q) => q.gs != null).gp}`; });
   await prova("Quintetti ufficiali (ESPN)", async () => { const pre = gg && gg.partite.find((p) => p.stato !== "pre"); if (!pre) return "nessuna partita iniziata da controllare ora: si verifica a partita iniziata"; const Q = await caricaQuintetti(pre.id, 60); const n = Q ? Object.keys(Q.titolari || {}).length : 0; if (!n) throw new Error(`${pre.casa}-${pre.trasf}: nessun titolare letto dal boxscore`); return `${pre.casa}-${pre.trasf}: ${n} titolari letti`; });
   await prova("Forma recente dei giocatori", async () => { if (!dbOk(env)) throw new Error("serve Supabase"); const f = await leggiForma(env), st = f.stato || {};
@@ -689,7 +691,7 @@ async function apiGiorno(env, ctx, offset, data = null) {
 async function valutaGiocate(legs, cache = {}) {
   const L = (Array.isArray(legs) ? legs : []).slice(0, 24).filter((l) => /^\d+$/.test(String(l.g)) && ["pts", "reb", "ast", "tot", "sq", "win"].includes(l.k));
   const partite = {};
-  await Promise.all([...new Set(L.map((l) => String(l.g)))].slice(0, 10).map(async (g) => { try { partite[g] = await (cache[g] ||= caricaEsitoPartita(g)); } catch { partite[g] = null; } }));
+  await Promise.all([...new Set(L.map((l) => String(l.g)))].slice(0, 10).map(async (g) => { try { partite[g] = await (cache[g] ||= legaDaId(g) ? esitoLega(g) : caricaEsitoPartita(g)); } catch { partite[g] = null; } }));
   return L.map((l) => {
     const p = partite[String(l.g)]; if (!p) return { esito: null, nota: "partita non leggibile" };
     const over = l.dir !== "under", sg = +l.soglia; let cur = null;
@@ -832,24 +834,29 @@ export default {
     if (!p.startsWith("/api/")) return env.ASSETS.fetch(req);
     try {
       const off = Math.max(-2, Math.min(3, parseInt(url.searchParams.get("g") || "0") || 0));
+      const lega = LEGHE.includes(url.searchParams.get("lega")) ? url.searchParams.get("lega") : null; // null = NBA
+      if (p === "/api/live" && lega) return J(await apiLiveLega(lega), 5);
       if (p === "/api/live") { const d = await apiLive(env); for (const q of d.prossime) { d.squadre[q.casa] = info(q.casa); d.squadre[q.trasf] = info(q.trasf); } return J(d, 3); }
       const dp = url.searchParams.get("d"), data = dp && /^\d{8}$/.test(dp) ? dp : null;
       if (p === "/api/diag") return J(await apiDiag(env));
+      if (p === "/api/giorno" && lega) return J(await apiGiornoLega(lega, data || romaYMD(Date.now() + off * 86400000), off), 45);
       if (p === "/api/giorno") return J(await apiGiorno(env, ctx, off, data), 45);
-      if (p === "/api/cronaca") { const id = url.searchParams.get("id") || ""; if (!/^\d+$/.test(id)) return ERR("partita non valida", 400); return J({ azioni: await caricaCronaca(id, 5) }, 4); }
+      if (p === "/api/cronaca") { const id = url.searchParams.get("id") || ""; if (!/^\d+$/.test(id)) return ERR("partita non valida", 400); if (legaDaId(id)) return J({ azioni: [] }, 60); return J({ azioni: await caricaCronaca(id, 5) }, 4); }
       if (p === "/api/tabellino") {
         const id = url.searchParams.get("id") || ""; if (!/^\d+$/.test(id)) return ERR("partita non valida", 400);
+        if (legaDaId(id)) return J(await tabellinoLega(id), 60);
         const [box, es] = await Promise.all([caricaBoxscore(id, 600), caricaEsitoPartita(id, 600).catch(() => ({}))]);
         const gioc = Object.values(box).filter((b) => b.tit || (b.min != null && b.min > 0)).sort((a, b) => (b.tit - a.tit) || (b.pts || 0) - (a.pts || 0))
           .map((b) => ({ nome: b.nome, sq: b.sq, pts: b.pts, reb: b.reb, ast: b.ast, min: b.min, tit: !!b.tit, stl: b.stl, blk: b.blk, to: b.to, pf: b.pf, pm: b.pm, tre: b.tre, fg: b.fg, pid: b.pid }));
         return J({ giocatori: gioc, casa: es.casa || null, trasf: es.trasf || null, ptCasa: es.ptCasa ?? null, ptTr: es.ptTr ?? null }, 120);
       }
+      if (p === "/api/esiti" && lega) return J(await apiEsitiLega(lega, data || romaYMD(Date.now() + off * 86400000)), 120);
       if (p === "/api/esiti") return J(await apiEsiti(off, data), 120);
       if (p === "/api/storico") return J(await apiStorico(env));
       if (p === "/api/perche") return J(await apiPerche(env));
       if (p === "/api/arbitri") { try { return J(await caricaArbitri(), 600); } catch (e) { return J({ data: null, partite: [], errore: String(e.message || e) }, 60); } }
       if (p === "/api/titolari-ultimi") { // titolari dell'ultima partita finita di una squadra (per il quintetto stimato)
-        const s = (url.searchParams.get("s") || "").toUpperCase(); if (!/^[A-Z]{2,4}$/.test(s)) return ERR("squadra non valida", 400);
+        const s = (url.searchParams.get("s") || "").toUpperCase(); if (!/^[A-Z]{2,4}$/.test(s)) return ERR("squadra non valida", 400); if (legaDaSigla(s)) return J({ s, titolari: [] }, 600);
         try { const u = (await caricaUltime(s, 1))[0]; if (!u || !u.id) return J({ s, titolari: [], errore: "nessuna partita finita" }, 300); const Q = await caricaQuintetti(u.id, 21600), t = (Q.perSquadra && Q.perSquadra[s]) || { titolari: [] }; return J({ s, data: u.data, avv: u.avv, titolari: t.titolari }, 3600); } catch (e) { return J({ s, titolari: [], errore: String(e.message || e) }, 60); }
       }
       if (p === "/api/linee") { const k = chiaveGara((url.searchParams.get("c") || "").toUpperCase(), (url.searchParams.get("t") || "").toUpperCase()), q = dbOk(env) ? (await leggiForma(env)).quote : null; return J({ attivo: !!(q && q.giochi), storia: (q && q.storia && q.storia[k]) || [] }, 120); }
@@ -909,7 +916,7 @@ export default {
         return J({ giocatori: l.filter((x) => x.sq).sort((a, b) => ord[a.stato] - ord[b.stato] || a.sq.localeCompare(b.sq) || a.nome.localeCompare(b.nome)), squadre: sq }, 600);
       }
       if (p === "/api/news") {
-        const sg = (url.searchParams.get("s") || "").toUpperCase(); if (sg && !/^[A-Z]{2,4}$/.test(sg)) return ERR("sigla non valida", 400);
+        const sg = (url.searchParams.get("s") || "").toUpperCase(); if (sg && !/^[A-Z]{2,4}$/.test(sg)) return ERR("sigla non valida", 400); if (legaDaSigla(sg)) return J({ s: sg, news: [] }, 600);
         const n = await traduciTitoli(env, await caricaNews(sg || null)); return J({ s: sg || null, news: n }, 600);
       }
       if (p === "/api/leader") { // giocatori con la produzione più alta (indice = punti + 0.7 rimbalzi + 0.9 assist a partita)
@@ -919,7 +926,7 @@ export default {
       if (p === "/api/classifica") { const c = await caricaClassifica(), sq = {}; for (const k of ["Est", "Ovest"]) for (const x of c[k]) sq[x.ab] = info(x.ab); return J({ ...c, squadre: sq }, 900); }
       if (p === "/api/calendario") { const da = dp && /^\d{8}$/.test(dp) ? dp : romaYMD(Date.now()), giorni = await caricaCalendario(da), sq = {}; for (const g of giorni) for (const x of g.partite) { sq[x.casa] = info(x.casa); sq[x.trasf] = info(x.trasf); } return J({ da, giorni, squadre: sq }, 600); }
       if (p === "/api/squadra") {
-        const s = (url.searchParams.get("s") || "").toUpperCase(); if (!/^[A-Z]{2,4}$/.test(s)) return ERR("sigla non valida", 400);
+        const s = (url.searchParams.get("s") || "").toUpperCase(); if (!/^[A-Z]{2,4}$/.test(s)) return ERR("sigla non valida", 400); if (legaDaSigla(s)) return J(await squadraLega(s), 300);
         const [cal, cla, stat, inf] = await Promise.all([caricaCalendarioSquadra(s), caricaClassifica().catch(() => null), caricaStatistiche().catch(() => ({ players: [], teams: {} })), caricaInfortuni().catch(() => ({}))]);
         let conf = null, riga = null, pos = null; if (cla) for (const k of ["Est", "Ovest"]) { const i = cla[k].findIndex((x) => x.ab === s); if (i >= 0) { conf = k; riga = cla[k][i]; pos = i + 1; } }
         const gioc = stat.players.filter((x) => x.sq === s).sort((a, b) => b.pts - a.pts).slice(0, 9).map((x) => ({ ...x, inf: inf[x.nome.trim().toLowerCase()] ? { stato: inf[x.nome.trim().toLowerCase()].stato, e: inf[x.nome.trim().toLowerCase()].etichetta } : null }));
@@ -927,7 +934,7 @@ export default {
         return J({ s, conf, pos, riga, ...cal, giocatori: gioc, squadre: sq }, 600);
       }
       if (p === "/api/giocatore") {
-        const pid = url.searchParams.get("pid") || ""; if (!/^\d+$/.test(pid)) return ERR("giocatore non valido", 400);
+        const pid = url.searchParams.get("pid") || ""; if (!/^\d+$/.test(pid)) return ERR("giocatore non valido", 400); if (legaDaId(pid)) { const G = await giocatoreLega(pid); return G ? J(G, 300) : ERR("giocatore non trovato", 404); }
         const [st, gl, inf] = await Promise.all([caricaStatistiche(), caricaGamelog(pid, 10, true).catch(() => null), caricaInfortuni().catch(() => ({}))]);
         let x = st.players.find((q) => q.pid === pid), senza = false;
         if (!x) { // fuori dall'elenco (panchinari): nome e squadra dalla scheda ESPN, medie dalle ultime partite
@@ -938,10 +945,10 @@ export default {
         const i = inf[x.nome.trim().toLowerCase()];
         return J({ pid, nome: x.nome, sq: x.sq, min: x.min, pts: x.pts, reb: x.reb, ast: x.ast, ult: gl ? { pts: [...gl.pts].reverse(), reb: [...gl.reb].reverse(), ast: [...gl.ast].reverse(), min: [...gl.min].reverse() } : null, inf: i ? { stato: i.stato, e: i.etichetta, d: i.dettaglio } : null, log: gl && gl.log ? gl.log : [], par: gl && gl.par ? gl.par.map((q) => ({ ...q, ai: q.a ? info(q.a) : null })) : [], senzaStat: senza, squadre: { [x.sq]: info(x.sq) } }, 600);
       }
-      if (p === "/api/cerca") { const q = (url.searchParams.get("q") || "").trim().toLowerCase(); if (q.length < 2) return J({ giocatori: [] }, 60); const st = await caricaStatistiche(); return J({ giocatori: st.players.filter((x) => x.nome.toLowerCase().includes(q)).sort((a, b) => b.pts - a.pts).slice(0, 15).map((x) => ({ pid: x.pid, nome: x.nome, sq: x.sq, pts: x.pts, reb: x.reb, ast: x.ast })) }, 600); }
-      if (p === "/api/quintetti") { const id = url.searchParams.get("id") || ""; if (!/^\d+$/.test(id)) return ERR("partita non valida", 400); const Q = await caricaQuintetti(id, 60).catch(() => null); return J({ id, pubblicato: !!(Q && Q.pubblicato), titolari: Q ? Q.titolari : {} }, 60); }
-      if (p === "/api/h2h") { const x = (url.searchParams.get("a") || "").toUpperCase(), y = (url.searchParams.get("b") || "").toUpperCase(); if (!/^[A-Z]{2,4}$/.test(x) || !/^[A-Z]{2,4}$/.test(y)) return ERR("sigla non valida", 400); return J({ a: x, b: y, partite: await testaATesta(x, y) }, 1800); }
-      if (p === "/api/ultime") { const s = (url.searchParams.get("s") || "").toUpperCase(); if (!/^[A-Z]{2,4}$/.test(s)) return ERR("sigla non valida", 400); const n = Math.min(30, Math.max(5, parseInt(url.searchParams.get("n") || "5", 10) || 5)); return J({ s, ultime: await caricaUltime(s, n) }, 600); }
+      if (p === "/api/cerca") { const q = (url.searchParams.get("q") || "").trim().toLowerCase(); if (q.length < 2) return J({ giocatori: [] }, 60); if (lega) return J({ giocatori: await cercaLega(lega, q) }, 600); const st = await caricaStatistiche(); return J({ giocatori: st.players.filter((x) => x.nome.toLowerCase().includes(q)).sort((a, b) => b.pts - a.pts).slice(0, 15).map((x) => ({ pid: x.pid, nome: x.nome, sq: x.sq, pts: x.pts, reb: x.reb, ast: x.ast })) }, 600); }
+      if (p === "/api/quintetti") { const id = url.searchParams.get("id") || ""; if (!/^\d+$/.test(id)) return ERR("partita non valida", 400); if (legaDaId(id)) return J(await quintettiLega(id), 60); const Q = await caricaQuintetti(id, 60).catch(() => null); return J({ id, pubblicato: !!(Q && Q.pubblicato), titolari: Q ? Q.titolari : {} }, 60); }
+      if (p === "/api/h2h") { const x = (url.searchParams.get("a") || "").toUpperCase(), y = (url.searchParams.get("b") || "").toUpperCase(); if (!/^[A-Z]{2,4}$/.test(x) || !/^[A-Z]{2,4}$/.test(y)) return ERR("sigla non valida", 400); return J({ a: x, b: y, partite: legaDaSigla(x) ? await testaLega(x, y) : await testaATesta(x, y) }, 1800); }
+      if (p === "/api/ultime") { const s = (url.searchParams.get("s") || "").toUpperCase(); if (!/^[A-Z]{2,4}$/.test(s)) return ERR("sigla non valida", 400); const n = Math.min(30, Math.max(5, parseInt(url.searchParams.get("n") || "5", 10) || 5)); return J({ s, ultime: legaDaSigla(s) ? await ultimeLega(s, n) : await caricaUltime(s, n) }, 600); }
       return ERR("non trovato", 404);
     } catch (e) { return ERR(String(e.message || e)); }
   },
