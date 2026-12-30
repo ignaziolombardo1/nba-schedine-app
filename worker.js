@@ -1,7 +1,7 @@
 import { info, nome, SQUADRE } from "./squadre.js";
 import { proiettaPartita, proiettaGiocatori, consigli, proposte, proposteQuota, valuta, phi, STD, frazioneGara, probLive, segnaliLive } from "./modello.js";
 import { aggiornaQuote, chiaveGara } from "./quote.js";
-import { LEGHE, legaDaId, legaDaSigla, apiGiornoLega, apiLiveLega, apiEsitiLega, esitoLega, tabellinoLega, quintettiLega, ultimeLega, testaLega, squadraLega, giocatoreLega, cercaLega, diagLega } from "./leghe.js";
+import { LEGHE, legaDaId, legaDaSigla, apiGiornoLega, apiLiveLega, apiEsitiLega, esitoLega, tabellinoLega, quintettiLega, ultimeLega, extraLega, testaLega, squadraLega, giocatoreLega, cercaLega, diagLega } from "./leghe.js";
 import { romaYMD, caricaGiorno, caricaStatistiche, caricaInfortuni, caricaBoxscore, caricaCronaca, caricaUltime, caricaEsitoPartita, caricaQuintetti, caricaAtleta, testaATesta, caricaGamelog, dataUS, get, caricaClassifica, caricaCalendarioSquadra, caricaCalendario, caricaListaInfortuni, caricaNews } from "./espn.js";
 
 const arr = (k, v) => (typeof v === "number" && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v);
@@ -955,7 +955,7 @@ export default {
       if (p === "/api/cerca") { const q = (url.searchParams.get("q") || "").trim().toLowerCase(); if (q.length < 2) return J({ giocatori: [] }, 60); if (lega) return J({ giocatori: await cercaLega(lega, q) }, 600); const st = await caricaStatistiche(); return J({ giocatori: st.players.filter((x) => x.nome.toLowerCase().includes(q)).sort((a, b) => b.pts - a.pts).slice(0, 15).map((x) => ({ pid: x.pid, nome: x.nome, sq: x.sq, pts: x.pts, reb: x.reb, ast: x.ast })) }, 600); }
       if (p === "/api/quintetti") { const id = url.searchParams.get("id") || ""; if (!/^\d+$/.test(id)) return ERR("partita non valida", 400); if (legaDaId(id)) return J(await quintettiLega(id), 60); const Q = await caricaQuintetti(id, 60).catch(() => null); return J({ id, pubblicato: !!(Q && Q.pubblicato), titolari: Q ? Q.titolari : {} }, 60); }
       if (p === "/api/h2h") { const x = (url.searchParams.get("a") || "").toUpperCase(), y = (url.searchParams.get("b") || "").toUpperCase(); if (!/^[A-Z]{2,4}$/.test(x) || !/^[A-Z]{2,4}$/.test(y)) return ERR("sigla non valida", 400); return J({ a: x, b: y, partite: legaDaSigla(x) ? await testaLega(x, y) : await testaATesta(x, y) }, 1800); }
-      if (p === "/api/ultime") { const s = (url.searchParams.get("s") || "").toUpperCase(); if (!/^[A-Z]{2,4}$/.test(s)) return ERR("sigla non valida", 400); const n = Math.min(30, Math.max(5, parseInt(url.searchParams.get("n") || "5", 10) || 5)); return J({ s, ultime: legaDaSigla(s) ? await ultimeLega(s, n) : await caricaUltime(s, n) }, 600); }
+      if (p === "/api/ultime") { const s = (url.searchParams.get("s") || "").toUpperCase(); if (!/^[A-Z]{2,4}$/.test(s)) return ERR("sigla non valida", 400); const n = Math.min(30, Math.max(5, parseInt(url.searchParams.get("n") || "5", 10) || 5)); const ultime = legaDaSigla(s) ? await ultimeLega(s, n) : await caricaUltime(s, n), sg = [s, ...ultime.map((x) => x.avv)]; return J({ s, ultime, ...(legaDaSigla(s) ? await extraLega(sg) : { squadre: Object.fromEntries(sg.map((x) => [x, info(x)])) }) }, 600); }
       return ERR("non trovato", 404);
     } catch (e) { return ERR(String(e.message || e)); }
   },

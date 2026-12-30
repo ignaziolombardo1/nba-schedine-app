@@ -646,3 +646,6 @@ html.nv .stbar .stb{border-radius:8px}
 /* testa a testa: nel tabellino bastano nome, punti, rimbalzi, assist, triple e minuti */
 #h2h .tabl{margin:0 -14px}#h2h .tabl .card{padding:4px 10px;border:0;background:none;margin:0}
 #h2h .tabl .bx th:nth-child(n+6):nth-child(-n+8),#h2h .tabl .bx td:nth-child(n+6):nth-child(-n+8){display:none}
+/* v173: testa a testa con date e risultati */
+.ttg{padding:9px 0;border-top:1px solid var(--line);min-height:48px}.ttg[data-ttg]{cursor:pointer}.ttg .s{display:flex;align-items:center;justify-content:space-between}
+.ttr{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;margin-top:2px}.ttr b{font:700 21px/1.1 "Barlow Condensed",Inter,sans-serif;white-space:nowrap}.ttr span{color:var(--mut)}.ttr span:last-child{text-align:right}.ttr .vi,.ttr.tot span{color:var(--txt);font-weight:600}.ttr.tot b{font-size:30px}

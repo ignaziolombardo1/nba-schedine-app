@@ -17,7 +17,7 @@ export async function caricaLega(l) {
     const r = await fetch(DATI + (l === "EL" ? "el.json" : "lba.json"), { headers: UA, cf: { cacheTtl: 240, cacheEverything: true } });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const f = await r.json(); for (const [ab, s] of Object.entries(f.squadre)) ALTRE[ab] = [s.n, s.b, s.c];
-    f.perPid = new Map(f.giocatori.map((q) => [q.pid, q])); f.perId = new Map(f.partite.map((p) => [p[0], p])); MEM[l] = { t: Date.now(), f }; return f;
+    f.perPid = new Map(f.giocatori.map((q) => [q.pid, q])); f.storia ||= []; f.perId = new Map([...f.storia, ...f.partite].map((p) => [p[0], p])); MEM[l] = { t: Date.now(), f }; return f;
   } catch (e) { if (m) return m.f; throw new Error(`Dati ${nomeLega(l)} non disponibili: ${e.message}`); }
 }
 
@@ -111,7 +111,7 @@ async function vecchioBox(l, id) {
 async function garaCompleta(id) {
   const l = legaDaId(id), f = await caricaLega(l), r = f.perId.get(id); if (!r) throw new Error("partita non trovata");
   const g = await garaDa(l, r); let box = f.tab[id] || g.box || null;
-  if (!box && r[4]) box = await vecchioBox(l, id); // partite più vecchie: archivio della stagione
+  if (!box && r[4] && f.partite.includes(r)) box = await vecchioBox(l, id); // partite più vecchie: archivio della stagione
   if (!box && g.stato === "post") box = ((await diretta(l, id, 600000).catch(() => null)) || {}).box || null; // partite più vecchie di due settimane
   return { l, f, g, box };
 }
@@ -145,9 +145,10 @@ export async function apiLiveLega(l) {
 
 // ---- squadre e giocatori
 const dalPunto = (r, s) => { const c = r[1] === s; return { id: r[0], data: r[3].slice(0, 10), avv: c ? r[2] : r[1], casa: c, pf: c ? r[5] : r[6], pa: c ? r[6] : r[5], vinta: c ? r[5] > r[6] : r[6] > r[5] }; };
-const finite = (f, s) => f.partite.filter((r) => r[4] && (r[1] === s || r[2] === s)).map((r) => dalPunto(r, s)).reverse();
+const finite = (f, s, tutte = false) => (tutte ? [...f.storia, ...f.partite] : f.partite).filter((r) => r[4] && (r[1] === s || r[2] === s)).sort((x, y) => (x[3] < y[3] ? 1 : -1)).map((r) => dalPunto(r, s)); // dalla più recente
 export async function ultimeLega(s, n) { return finite(await caricaLega(legaDaSigla(s)), s).slice(0, n); }
-export async function testaLega(a, b) { return finite(await caricaLega(legaDaSigla(a)), a).filter((x) => x.avv === b).slice(0, 6); }
+export async function testaLega(a, b) { return finite(await caricaLega(legaDaSigla(a)), a, true).filter((x) => x.avv === b).slice(0, 6); }
+export async function extraLega(sigle) { const s = [...new Set(sigle)], f = await caricaLega(legaDaSigla(s[0])); return { squadre: sqInfo(s), img: immagini(f, s) }; }
 export async function squadraLega(s) {
   const l = legaDaSigla(s), f = await caricaLega(l), { inf } = assenze(f); if (!f.squadre[s]) throw new Error("squadra non trovata");
   const cl = Object.keys(f.squadre).map((ab) => { const u = finite(f, ab), v = u.filter((x) => x.vinta).length; let k = 0; while (k < u.length && u[k].vinta === u[0].vinta) k++; const m = (y) => (u.length ? u.reduce((a, x) => a + x[y], 0) / u.length : 0); return { ab, v, p: u.length - v, pct: u.length ? v / u.length : 0, gb: null, strk: u.length ? (u[0].vinta ? "W" : "L") + k : null, ultime10: `${u.slice(0, 10).filter((x) => x.vinta).length}-${u.slice(0, 10).filter((x) => !x.vinta).length}`, pf: m("pf"), pa: m("pa") }; }).sort((a, b) => b.pct - a.pct || b.pf - b.pa - (a.pf - a.pa));

@@ -241,7 +241,6 @@ async function vistaStudio(id, force) {
   S.s += `<h2>Confronto tra le squadre</h2><div id="conf14"><div class="skel" style="height:120px"></div></div>`;
   S.q += `<div id="lin14"></div><div id="arb14"></div>`;
   S.t = `<div id="h2h"><div class="skel" style="height:70px"></div></div>`;
-  S.s += `<h2>Ultimi incontri</h2><div id="ultime"><div class="skel" style="height:90px"></div></div>`;
   const lt = D.linee["tot_" + p.casa] ?? (r.mk && r.mk.tot ? r.mk.tot.linea : undefined), lineaT = ls.get("L_tot_" + id, lt ?? "");
   S.q += `<h2>Totale e spread</h2><div class="card"><div class="s">Over/Under (punti totali)</div>${gauge(r.totale, lineaT)}<div id="totp" class="s"></div><input class="linea" id="lt" inputmode="decimal" placeholder="Linea Over/Under (es. 224.5)" value="${esc(lineaT)}">${mercatoPartita(p)}</div>`;
   const CATS = { pt: ["Punti", "Punti"], rb: ["Rimbalzi", "Rimbalzi"], as: ["Assist", "Assist"] };
@@ -309,21 +308,29 @@ async function vistaStudio(id, force) {
       rendiTutte();
     }).catch(() => {});
   }
-  function testaDati() { // scontri diretti: toccando una partita si apre il tabellino con i numeri di ogni giocatore
-  api(`/api/h2h?a=${p.casa}&b=${p.trasf}`, 600000).then((H) => {
-    const el = $("#h2h"); if (!el) return; const l = H.partite || [];
-    if (!l.length) { el.innerHTML = `<div class="cap">Queste due squadre non si sono ancora affrontate ${europa() ? "in questa stagione" : "in questa stagione e nella scorsa"}.</div>`; return; }
-    const v = l.filter((x) => x.vinta).length, m = (f) => l.reduce((a, x) => a + f(x), 0) / l.length;
-    el.innerHTML = `<div class="card"><div class="riga"><div class="lg">${logo(p.casa, 28)}<b>${esc(T(D, p.casa).b)}</b></div><b style="font-size:22px;white-space:nowrap;font-family:'Barlow Condensed',Inter,sans-serif">${v} - ${l.length - v}</b><div class="lg"><b>${esc(T(D, p.trasf).b)}</b>${logo(p.trasf, 28)}</div></div><div class="s" style="margin:6px 0 8px">${l.length === 1 ? "Un solo scontro" : `Ultimi ${l.length} scontri`}: media ${m((x) => x.pf).toFixed(1)} a ${m((x) => x.pa).toFixed(1)} · totale medio ${m((x) => x.pf + x.pa).toFixed(1)}</div>` +
-      l.map((x) => `<div class="riga rg"${x.id ? ` data-tab="${esc(x.id)}" data-casa="${x.casa ? p.casa : p.trasf}" data-trasf="${x.casa ? p.trasf : p.casa}" style="cursor:pointer;min-height:48px"` : ""}><div><div style="font-weight:500">${x.casa ? "in casa di " + esc(T(D, p.casa).b) : "in casa di " + esc(T(D, p.trasf).b)}</div><div class="s">${esc(x.data)}</div></div><b style="color:${x.vinta ? GR : RD}">${x.pf}-${x.pa} ${x.id ? `<i class="ti ti-chevron-down"></i>` : ""}</b></div>${x.id ? `<div class="tabl" id="tb${esc(x.id)}" hidden></div>` : ""}`).join("") + `</div><div class="cap">Tocca una partita per vedere punti, rimbalzi e assist di ogni giocatore.</div>`;
-  }).catch(() => { const el = $("#h2h"); if (el) el.innerHTML = `<div class="cap">Scontri diretti non disponibili.</div>`; });
+  function testaDati() { // scontri diretti e ultime partite delle due squadre: data, risultato e, toccando, i numeri di ogni giocatore
+    const A = p.casa, B = p.trasf, nn = {}, N = (ab) => (D.squadre[ab] || nn[ab] || { b: sig(ab) }).b;
+    const quando = (d) => { const x = new Date(String(d).slice(0, 10) + "T12:00:00"); return isNaN(x) ? esc(d) : x.toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", year: "numeric" }); };
+    let nr = 0;
+    const gara = (sq, x, segno) => { // casa a sinistra, trasferta a destra; in grassetto chi ha vinto
+      const c = x.casa ? sq : x.avv, t = x.casa ? x.avv : sq, pc = x.casa ? x.pf : x.pa, pt = x.casa ? x.pa : x.pf, k = `${x.id}-${nr++}`;
+      return `<div class="ttg"${x.id ? ` data-ttg="${k}" data-c="${esc(c)}" data-t="${esc(t)}" role="button" tabindex="0"` : ""}><div class="s">${quando(x.data)}${segno ? `<span class="fm" style="background:${x.vinta ? GR : RD}">${x.vinta ? "V" : "S"}</span>` : ""}</div><div class="ttr"><span class="${pc > pt ? "vi" : ""}">${esc(N(c))}</span><b>${pc} - ${pt}</b><span class="${pt > pc ? "vi" : ""}">${esc(N(t))}</span></div></div>${x.id ? `<div class="tabl" data-ttb="${k}" hidden></div>` : ""}`;
+    };
+    const med = (l, f) => (l.reduce((q, x) => q + f(x), 0) / l.length).toFixed(1).replace(".", ",");
+    Promise.all([api(`/api/h2h?a=${A}&b=${B}`, 600000).catch(() => null), ...[A, B].map((s) => api("/api/ultime?s=" + s, 600000).catch(() => null))]).then(([H, ...U]) => {
+      const el = $("#h2h"); if (!el) return; for (const u of U) Object.assign(nn, (u && u.squadre) || {});
+      const l = (H && H.partite) || [], v = l.filter((x) => x.vinta).length;
+      el.innerHTML = `<h2>Scontri diretti</h2>` + (!H ? `<div class="cap">Scontri diretti non disponibili, riprova tra poco.</div>` : !l.length ? `<div class="cap">Non si sono affrontate né in questa stagione né nella scorsa.</div>`
+        : `<div class="card"><div class="ttr tot"><span>${esc(N(A))}</span><b>${v} - ${l.length - v}</b><span>${esc(N(B))}</span></div><div class="s" style="text-align:center;margin-bottom:6px">vittorie negli ultimi scontri, in media ${med(l, (x) => x.pf + x.pa)} punti totali</div>${l.map((x) => gara(A, x, false)).join("")}</div>`) +
+        [A, B].map((s, i) => { const u = (U[i] && U[i].ultime) || []; return `<h2>Ultime partite: ${esc(N(s))}</h2>` + (u.length ? `<div class="card"><div class="s" style="margin-bottom:6px">In media ${med(u, (x) => x.pf)} punti fatti e ${med(u, (x) => x.pa)} subiti</div>${u.map((x) => gara(s, x, true)).join("")}</div>` : `<div class="cap">Ultime partite non disponibili.</div>`); }).join("") + `<div class="cap">Tocca una partita per vedere punti, rimbalzi e assist di ogni giocatore.</div>`;
+      el.querySelectorAll("[data-ttg]").forEach((g) => (g.onclick = async () => {
+        const box = el.querySelector(`[data-ttb="${g.dataset.ttg}"]`); if (!box.hidden) { box.hidden = true; return; } box.hidden = false; if (box.dataset.ok) return; box.innerHTML = skel();
+        try { const R = await api("/api/tabellino?id=" + g.dataset.ttg.split("-")[0], 600000); if (!(R.giocatori || []).length) throw 0; box.innerHTML = formazioniLive({ squadre: { ...nn, ...D.squadre } }, { giocatori: R.giocatori, casa: R.casa || g.dataset.c, trasf: R.trasf || g.dataset.t }); box.dataset.ok = 1; } catch { box.innerHTML = `<div class="cap" style="padding:0 14px 10px">Tabellino di questa partita non disponibile.</div>`; }
+      }));
+    });
   }
   function squadreDati() { // confronto e ultimi incontri: si chiedono al server solo aprendo Squadre
   if (typeof confrontoSquadre === "function") confrontoSquadre(D, p);
-  Promise.all([p.casa, p.trasf].map((s) => api("/api/ultime?s=" + s, 600000).catch(() => null))).then((res) => {
-    const el = $("#ultime"); if (!el) return;
-    el.innerHTML = res.map((x, i) => ultimeHtml(D, [p.casa, p.trasf][i], x && x.ultime)).join("");
-  });
   }
   costruisciSez(at);
 }
@@ -390,12 +397,6 @@ function probLinea(i) {
   const l = parseFloat(i.value); if (!l) { el.textContent = ""; return; }
   const po = 1 - phi((l - +i.dataset.v) / +i.dataset.sd);
   el.innerHTML = `Over ${l}: <b style="color:${po >= 0.7 ? GR : po >= 0.5 ? OR : MU}">${pct(po)}</b> · Under: <b>${pct(1 - po)}</b>`;
-}
-function ultimeHtml(D, sig, ul) {
-  if (!ul || !ul.length) return `<div class="cap">Ultimi incontri di ${esc(sig)} non disponibili.</div>`;
-  const m = (f) => ul.reduce((a, x) => a + f(x), 0) / ul.length;
-  return `<div class="card"><div class="riga"><div class="lg">${logo(sig, 30)}<b>${esc(T(D, sig).n)}</b></div><div>${ul.map((x) => `<span class="fm" style="background:${x.vinta ? GR : RD}">${x.vinta ? "V" : "S"}</span>`).join("")}</div></div><div class="s" style="margin:6px 0 8px">Ultime ${ul.length}: ${m((x) => x.pf).toFixed(1)} fatti, ${m((x) => x.pa).toFixed(1)} subiti · totale ${m((x) => x.pf + x.pa).toFixed(1)}</div>` +
-    ul.map((x) => `<div class="riga rg"><div class="lg">${logo(x.avv, 22)}<div><div style="font-weight:500">${x.casa ? "in casa con" : "in trasferta da"} ${esc((D.squadre[x.avv] || { b: x.avv }).b)}</div><div class="s">${esc(x.data)}</div></div></div><b style="color:${x.vinta ? GR : RD}">${x.pf}-${x.pa}</b></div>`).join("") + `</div>`;
 }
 
 
